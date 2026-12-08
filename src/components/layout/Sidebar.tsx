@@ -1,9 +1,125 @@
-import React from 'react';
+// BreezeLab 2.0 – Collapsible Geospatial Command-Centre Sidebar
+
+import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, PlayCircle, Binary, BarChart3, BookmarkCheck, BookOpen, Settings, Wind, ChevronRight, Activity } from 'lucide-react';
-const NAV_ITEMS=[{to:'/',label:'Overview',icon:LayoutDashboard,group:'WORKSPACE'},{to:'/simulation',label:'Simulation lab',icon:PlayCircle,group:'WORKSPACE'},{to:'/analysis',label:'Vector analysis',icon:Binary,group:'WORKSPACE'},{to:'/reports',label:'Visual reports',icon:BarChart3,group:'INSIGHTS'},{to:'/scenarios',label:'Scenario library',icon:BookmarkCheck,group:'INSIGHTS'},{to:'/mathematics',label:'Math reference',icon:BookOpen,group:'SYSTEM'},{to:'/settings',label:'Settings & tests',icon:Settings,group:'SYSTEM'}];
-export const Sidebar:React.FC=()=> <aside className="w-64 shrink-0 bg-[#102f2b] text-white flex flex-col justify-between select-none border-r border-white/5">
-<div><div className="px-5 py-5 border-b border-white/10 flex items-center gap-3"><div className="w-10 h-10 rounded-xl bg-[#16877A] flex items-center justify-center shadow-lg shadow-black/20"><Wind className="w-5 h-5 text-white"/></div><div><h1 className="font-extrabold text-[17px] tracking-tight">BreezeLab<span className="text-[#70c9ad]">.</span></h1><p className="text-[10px] text-[#9eb9ae] tracking-wide">ENVIRONMENTAL INTELLIGENCE</p></div></div>
-<div className="px-3 pt-5 pb-2"><div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/[.06] text-[#a9d6c7]"><Activity size={13}/><span className="text-[10px] font-mono tracking-wider">MODELLING WORKSPACE</span><span className="ml-auto w-1.5 h-1.5 rounded-full bg-emerald-400"/></div></div>
-<nav className="px-3 py-2 space-y-5">{['WORKSPACE','INSIGHTS','SYSTEM'].map(group=><div key={group}><p className="px-3 mb-2 text-[9px] font-bold tracking-[.18em] text-[#6f9285]">{group}</p><div className="space-y-1">{NAV_ITEMS.filter(n=>n.group===group).map(item=>{const Icon=item.icon;return <NavLink key={item.to} to={item.to} end={item.to==='/'} className={({isActive})=>`group flex items-center gap-3 px-3 py-2.5 rounded-lg text-[12px] font-semibold transition-all duration-200 ${isActive?'bg-[#1b6255] text-white shadow-md shadow-black/10':'text-[#b3c9c0] hover:bg-white/[.07] hover:text-white'}`}><Icon size={16}/><span className="flex-1">{item.label}</span><ChevronRight size={13} className="opacity-0 group-hover:opacity-60"/></NavLink>})}</div></div>)}</nav></div>
-<div className="p-4 border-t border-white/10"><div className="rounded-xl bg-[#173e37] p-3"><div className="text-[9px] font-bold tracking-widest text-[#85c9b2] mb-2">ACADEMIC ALIGNMENT</div><p className="text-[10px] leading-relaxed text-[#b4ccc2]">CO1 · 2-D Vector Calculus<br/>Gradient · Divergence · Curl · Double Integrals</p><div className="mt-3 pt-2 border-t border-white/10 flex items-center justify-between text-[9px] text-[#8eafa1]"><span>MODEL ENGINE</span><span className="text-[#72d3ad]">● READY</span></div></div></div></aside>;
+import {
+  LayoutDashboard,
+  Map,
+  Factory,
+  CloudSun,
+  Binary,
+  Flame,
+  Radio,
+  GitCompare,
+  BarChart3,
+  BookOpen,
+  Settings,
+  Wind,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
+
+const NAV_ITEMS = [
+  { to: '/', label: 'Overview', icon: LayoutDashboard, group: 'COMMAND' },
+  { to: '/simulation', label: 'Geospatial Sim Lab', icon: Map, group: 'COMMAND' },
+  { to: '/sources', label: 'Emission Sources', icon: Factory, group: 'MODELLING' },
+  { to: '/weather', label: 'Atmospheric Data', icon: CloudSun, group: 'MODELLING' },
+  { to: '/analysis', label: 'Vector Calculus Lab', icon: Binary, group: 'INTELLIGENCE' },
+  { to: '/hotspots', label: 'Hotspot Intelligence', icon: Flame, group: 'INTELLIGENCE' },
+  { to: '/monitoring', label: 'Monitoring Planner', icon: Radio, group: 'INTELLIGENCE' },
+  { to: '/scenarios', label: 'Scenario Comparison', icon: GitCompare, group: 'REPORTS' },
+  { to: '/reports', label: 'Reports & Exports', icon: BarChart3, group: 'REPORTS' },
+  { to: '/mathematics', label: 'Math & Methodology', icon: BookOpen, group: 'SYSTEM' },
+  { to: '/settings', label: 'Settings & Validation', icon: Settings, group: 'SYSTEM' },
+];
+
+export const Sidebar: React.FC<{ mobileOpen?: boolean; onCloseMobile?: () => void }> = ({
+  mobileOpen = false,
+  onCloseMobile,
+}) => {
+  const [collapsed, setCollapsed] = useState(false);
+
+  return (
+    <aside
+      className={`${
+        mobileOpen ? 'fixed inset-y-0 left-0 z-50 flex' : 'hidden md:flex'
+      } ${
+        collapsed ? 'w-16' : 'w-60'
+      } shrink-0 bg-[#111C2C] text-[#EAF1F7] flex-col justify-between border-r border-[#25364C] transition-all duration-200 select-none`}
+    >
+      <div className="flex flex-col min-h-0 overflow-y-auto">
+        {/* Brand Header */}
+        <div className="px-3.5 py-4 border-b border-[#25364C] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded bg-[#17B897]/20 border border-[#17B897]/50 flex items-center justify-center shrink-0">
+              <Wind className="w-4 h-4 text-[#35C8CF]" />
+            </div>
+            {!collapsed && (
+              <div className="min-w-0">
+                <h1 className="font-bold text-sm tracking-tight truncate">
+                  BreezeLab <span className="text-[#35C8CF] font-mono text-xs">2.0</span>
+                </h1>
+                <p className="text-[10px] text-[#8292A6] tracking-wider uppercase truncate">
+                  Geospatial Intelligence
+                </p>
+              </div>
+            )}
+          </div>
+          <button
+            onClick={() => setCollapsed(!collapsed)}
+            className="hidden md:flex p-1 rounded hover:bg-[#182536] text-[#8292A6] hover:text-[#EAF1F7]"
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          </button>
+        </div>
+
+        {/* Navigation Groups */}
+        <nav className="p-2 space-y-3">
+          {['COMMAND', 'MODELLING', 'INTELLIGENCE', 'REPORTS', 'SYSTEM'].map((group) => (
+            <div key={group}>
+              {!collapsed && (
+                <p className="px-2.5 mb-1 text-[9px] font-bold tracking-[0.16em] text-[#8292A6]">
+                  {group}
+                </p>
+              )}
+              <div className="space-y-0.5">
+                {NAV_ITEMS.filter((n) => n.group === group).map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.to === '/'}
+                      onClick={onCloseMobile}
+                      title={collapsed ? item.label : undefined}
+                      className={({ isActive }) =>
+                        `flex items-center gap-2.5 px-2.5 py-2 rounded text-xs font-medium transition-colors ${
+                          isActive
+                            ? 'bg-[#17B897]/20 text-[#35C8CF] border border-[#17B897]/40'
+                            : 'text-[#8292A6] hover:bg-[#182536] hover:text-[#EAF1F7] border border-transparent'
+                        }`
+                      }
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      {!collapsed && <span className="truncate">{item.label}</span>}
+                    </NavLink>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+      </div>
+
+      {!collapsed && (
+        <div className="p-3 border-t border-[#25364C] bg-[#0B1220]/50">
+          <div className="text-[10px] text-[#8292A6] leading-relaxed">
+            <div className="font-semibold text-[#EAF1F7]">UBA0611 · Vector Calculus</div>
+            <div>Advection–Diffusion PDE & Station Optimization</div>
+          </div>
+        </div>
+      )}
+    </aside>
+  );
+};

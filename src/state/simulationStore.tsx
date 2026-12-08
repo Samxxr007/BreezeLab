@@ -1,67 +1,85 @@
-// BreezeLab – Simulation Context and State Store
+// BreezeLab 2.0 – Global Simulation Context & State Store
 //
-// Manages global simulation execution, numerical stepping loop,
-// parameter mutations, and synchronization across all pages.
+// Fixes the 1.0 multi-step animation bug by chaining numerical steps sequentially
+// inside a single batch, tracks exact mass balance, stores timeline frames for
+// scrubbing, and integrates geospatial domain, weather, receptors, and monitoring optimization.
 
-import React, { createContext, useContext, useReducer, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, useRef, useState } from 'react';
 import type {
-  SimulationState,
-  SimulationParams,
-  GridPoint,
-  TimeSeriesPoint,
   EmissionSource,
+  ExistingMonitoringStation,
+  GridPoint,
+  MassBalanceStats,
+  RecommendedStation,
+  SensitiveReceptor,
+  SimulationParams,
+  SimulationState,
+  TimeSeriesPoint,
+  WeatherSnapshot,
 } from '../simulation/simulationTypes';
 import { createGrid, idx } from '../simulation/grid';
-import { stepSolver, checkStability } from '../simulation/solver';
+import { checkStability, stepSolverWithStats } from '../simulation/solver';
+import { computeGaussianPlumeField } from '../simulation/gaussianPlume';
 import { integrateConcentration } from '../mathematics/integration';
-import { loadSavedScenarios, saveScenario } from './persistence';
+import { GUIDED_PRESETS, loadSavedScenarios, saveScenario } from './persistence';
+import { buildGeoreferencedGrid, gridCoordsToLatLng, latLngToGridCoords } from '../geospatial/projection';
+import { meteorologicalToCartesian } from '../simulation/windFields';
+import { evaluateReceptors } from '../analysis/hotspotReceptor';
+import {
+  DEFAULT_OPTIMIZER_CONFIG,
+  optimizeMonitoringStations,
+  type OptimizationResult,
+  type OptimizerConfig,
+} from '../optimization/stationOptimizer';
+
+export interface TimelineFrame {
+  t: number;
+  C: Float64Array;
+}
 
 interface SimulationContextType {
   state: SimulationState;
+  timelineFrames: TimelineFrame[];
+  seekTimeline: (t: number) => void;
+  receptors: SensitiveReceptor[];
+  setReceptors: (recs: SensitiveReceptor[]) => void;
+  existingStations: ExistingMonitoringStation[];
+  setExistingStations: (stations: ExistingMonitoringStation[]) => void;
+  optimizationResult: OptimizationResult | null;
+  optimizerConfig: OptimizerConfig;
+  setOptimizerConfig: (cfg: OptimizerConfig) => void;
+  runStationOptimization: () => void;
+  selectedStation: RecommendedStation | null;
+  setSelectedStation: (st: RecommendedStation | null) => void;
   startSimulation: () => void;
   pauseSimulation: () => void;
+  stopSimulation: () => void;
   resetSimulation: () => void;
   stepSimulationOnce: () => void;
   updateParams: (params: Partial<SimulationParams>) => void;
-  updateWind: (speed: number, directionDeg: number) => void;
-  addSource: (x: number, y: number, rate?: number, label?: string) => void;
+  updateWind: (speed: number, windFromDeg: number) => void;
+  applyWeatherSnapshot: (weather: WeatherSnapshot) => void;
+  setGeographicDomain: (centerLat: number, centerLng: number, sizeM: number, label?: string) => void;
+  addSource: (x: number, y: number, rate?: number, label?: string, extra?: Partial<EmissionSource>) => void;
+  addGeoSource: (lat: number, lng: number, rate: number, label: string, extra?: Partial<EmissionSource>) => void;
   updateSource: (id: string, updates: Partial<EmissionSource>) => void;
   removeSource: (id: string) => void;
   clearSources: () => void;
   setSelectedPoint: (pt: GridPoint | null) => void;
   loadScenarioById: (id: string) => void;
+  loadPresetById: (id: string) => void;
   saveCurrentScenario: (name: string) => void;
 }
 
-const DEFAULT_PARAMS: SimulationParams = {
-  grid: {
-    nx: 60,
-    ny: 60,
-    dx: 1.0,
-    dy: 1.0,
-    width: 60,
-    height: 60,
-  },
-  wind: {
-    ux: 1.5,
-    uy: 0.5,
-    speed: Math.hypot(1.5, 0.5),
-    directionDeg: 71.5, // clockwise from north
-  },
-  diffusion: 0.8,
-  dt: 0.1,
-  sources: [
-    {
-      id: 'src-default-1',
-      x: 18,
-      y: 30,
-      rate: 35.0,
-      label: 'Main Stack',
-      color: '#FFFFFF',
-    },
-  ],
-  duration: 60,
-  animationSpeed: 2,
+const DEFAULT_PARAMS: SimulationParams = GUIDED_PRESETS[0].params as SimulationParams;
+
+const INITIAL_MASS_BALANCE: MassBalanceStats = {
+  initialMassUg: 0,
+  cumulativeInjectedUg: 0,
+  domainMassUg: 0,
+  boundaryOutflowUg: 0,
+  decayedMassUg: 0,
+  residualUg: 0,
 };
 
 function initSimulationState(): SimulationState {
@@ -72,17 +90,29 @@ function initSimulationState(): SimulationState {
     step: 0,
     params: DEFAULT_PARAMS,
     history: [{ t: 0, totalMass: 0, avgConc: 0, maxConc: 0, selectedConc: 0 }],
+    massBalance: INITIAL_MASS_BALANCE,
     isRunning: false,
     isComplete: false,
-    selectedPoint: { col: 25, row: 30 },
+    selectedPoint: { col: 30, row: 30 },
   };
 }
 
 type SimulationAction =
   | { type: 'START' }
   | { type: 'PAUSE' }
+  | { type: 'STOP' }
   | { type: 'RESET' }
-  | { type: 'TICK_STEP'; newC: Float64Array; newT: number; historyPoint: TimeSeriesPoint }
+  | {
+      type: 'BATCH_STEP';
+      newC: Float64Array;
+      newT: number;
+      stepsExecuted: number;
+      newHistoryPoints: TimeSeriesPoint[];
+      injectedUg: number;
+      outflowUg: number;
+      decayedUg: number;
+    }
+  | { type: 'SEEK'; C: Float64Array; t: number }
   | { type: 'UPDATE_PARAMS'; updates: Partial<SimulationParams> }
   | { type: 'SET_SELECTED_POINT'; pt: GridPoint | null }
   | { type: 'LOAD_PARAMS'; params: SimulationParams }
@@ -94,6 +124,8 @@ function simulationReducer(state: SimulationState, action: SimulationAction): Si
       return { ...state, isRunning: true, isComplete: false };
     case 'PAUSE':
       return { ...state, isRunning: false };
+    case 'STOP':
+      return { ...state, isRunning: false, isComplete: true };
     case 'RESET': {
       const { nx, ny } = state.params.grid;
       return {
@@ -104,34 +136,51 @@ function simulationReducer(state: SimulationState, action: SimulationAction): Si
         isRunning: false,
         isComplete: false,
         history: [{ t: 0, totalMass: 0, avgConc: 0, maxConc: 0, selectedConc: 0 }],
+        massBalance: INITIAL_MASS_BALANCE,
         warningMessage: undefined,
       };
     }
-    case 'TICK_STEP': {
+    case 'BATCH_STEP': {
       const isComplete = action.newT >= state.params.duration;
-      // Cap history buffer to 200 items for memory stability
-      const history = [...state.history, action.historyPoint];
-      if (history.length > 200) history.shift();
+      const history = [...state.history, ...action.newHistoryPoints];
+      while (history.length > 240) history.shift();
+
+      const { nx, ny, dx, dy } = state.params.grid;
+      const domainMassUg = integrateConcentration(action.newC, nx, ny, dx, dy).totalMass;
+      const prevMb = state.massBalance ?? INITIAL_MASS_BALANCE;
+      const cumulativeInjectedUg = prevMb.cumulativeInjectedUg + action.injectedUg;
+      const boundaryOutflowUg = prevMb.boundaryOutflowUg + action.outflowUg;
+      const decayedMassUg = prevMb.decayedMassUg + action.decayedUg;
+      const expectedDomain =
+        prevMb.initialMassUg + cumulativeInjectedUg - boundaryOutflowUg - decayedMassUg;
+      const residualUg = domainMassUg - expectedDomain;
 
       return {
         ...state,
         C: action.newC,
         t: action.newT,
-        step: state.step + 1,
+        step: state.step + action.stepsExecuted,
         history,
+        massBalance: {
+          initialMassUg: prevMb.initialMassUg,
+          cumulativeInjectedUg,
+          domainMassUg,
+          boundaryOutflowUg,
+          decayedMassUg,
+          residualUg,
+        },
         isRunning: isComplete ? false : state.isRunning,
         isComplete,
       };
     }
+    case 'SEEK':
+      return { ...state, C: action.C, t: action.t, isRunning: false };
     case 'UPDATE_PARAMS': {
       const newParams = { ...state.params, ...action.updates };
-      // Check stability
       const stab = checkStability(newParams);
-      // If grid changed in dimension, reset C
       const gridChanged =
         newParams.grid.nx !== state.params.grid.nx || newParams.grid.ny !== state.params.grid.ny;
       const C = gridChanged ? createGrid(newParams.grid.nx, newParams.grid.ny) : state.C;
-
       return {
         ...state,
         C,
@@ -152,6 +201,8 @@ function simulationReducer(state: SimulationState, action: SimulationAction): Si
         isRunning: false,
         isComplete: false,
         history: [{ t: 0, totalMass: 0, avgConc: 0, maxConc: 0, selectedConc: 0 }],
+        massBalance: INITIAL_MASS_BALANCE,
+        warningMessage: checkStability(action.params).message,
       };
     }
     case 'SET_WARNING':
@@ -163,71 +214,158 @@ function simulationReducer(state: SimulationState, action: SimulationAction): Si
 
 const SimulationContext = createContext<SimulationContextType | undefined>(undefined);
 
+const DEFAULT_CHENNAI_RECEPTORS: SensitiveReceptor[] = [
+  {
+    id: 'rec-default-1',
+    name: 'Manali Govt High School (Sample)',
+    category: 'school',
+    lat: 13.168,
+    lng: 80.258,
+    source: 'user',
+  },
+  {
+    id: 'rec-default-2',
+    name: 'Tondiarpet Community Hospital (Sample)',
+    category: 'hospital',
+    lat: 13.156,
+    lng: 80.266,
+    source: 'user',
+  },
+  {
+    id: 'rec-default-3',
+    name: 'Madhavaram Residential Sector (Sample)',
+    category: 'residential',
+    lat: 13.160,
+    lng: 80.254,
+    source: 'user',
+  },
+];
+
 export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, dispatch] = useReducer(simulationReducer, undefined, initSimulationState);
   const stateRef = useRef(state);
   stateRef.current = state;
   const animFrameRef = useRef<number | null>(null);
 
-  // Single step execution
-  const executeStep = () => {
+  const [timelineFrames, setTimelineFrames] = useState<TimelineFrame[]>([]);
+  const [receptors, setReceptors] = useState<SensitiveReceptor[]>(DEFAULT_CHENNAI_RECEPTORS);
+  const [existingStations, setExistingStations] = useState<ExistingMonitoringStation[]>([]);
+  const [optimizerConfig, setOptimizerConfig] = useState<OptimizerConfig>(DEFAULT_OPTIMIZER_CONFIG);
+  const [optimizationResult, setOptimizationResult] = useState<OptimizationResult | null>(null);
+  const [selectedStation, setSelectedStation] = useState<RecommendedStation | null>(null);
+
+  // Execute N sequential steps reliably, chaining every C_n -> C_{n+1}
+  const executeBatch = (numSteps: number) => {
     const cur = stateRef.current;
     if (cur.isComplete) return;
 
-    try {
-      const nextC = stepSolver(cur.C, cur.params);
-      const nextT = Number((cur.t + cur.params.dt).toFixed(4));
-
+    if (cur.params.modelMode === 'gaussian') {
+      const gRes = computeGaussianPlumeField(cur.params);
       const { nx, ny, dx, dy } = cur.params.grid;
-      const summary = integrateConcentration(nextC, nx, ny, dx, dy);
+      const summary = integrateConcentration(gRes.field, nx, ny, dx, dy);
+      const selVal = cur.selectedPoint
+        ? gRes.field[idx(cur.selectedPoint.col, cur.selectedPoint.row, nx)]
+        : 0;
+      dispatch({
+        type: 'BATCH_STEP',
+        newC: gRes.field,
+        newT: cur.params.duration,
+        stepsExecuted: 1,
+        newHistoryPoints: [
+          {
+            t: cur.params.duration,
+            totalMass: summary.totalMass,
+            avgConc: summary.averageConcentration,
+            maxConc: summary.maxConcentration,
+            selectedConc: selVal,
+          },
+        ],
+        injectedUg: summary.totalMass,
+        outflowUg: 0,
+        decayedUg: 0,
+      });
+      if (gRes.warning) dispatch({ type: 'SET_WARNING', msg: gRes.warning });
+      return;
+    }
 
-      let selVal = 0;
-      if (cur.selectedPoint) {
-        const { col, row } = cur.selectedPoint;
-        if (col >= 0 && col < nx && row >= 0 && row < ny) {
-          selVal = nextC[idx(col, row, nx)];
+    try {
+      let currentC = cur.C;
+      let t = cur.t;
+      let totalInjected = 0;
+      let totalOutflow = 0;
+      let totalDecayed = 0;
+      let stepsExecuted = 0;
+      const newPoints: TimeSeriesPoint[] = [];
+      const { nx, ny, dx, dy } = cur.params.grid;
+
+      for (let s = 0; s < numSteps; s++) {
+        if (t >= cur.params.duration) break;
+        const stepDt = Math.min(cur.params.dt, Number((cur.params.duration - t).toFixed(4)));
+        const stepParams = stepDt === cur.params.dt ? cur.params : { ...cur.params, dt: stepDt };
+        const res = stepSolverWithStats(currentC, stepParams, t);
+        currentC = res.nextC;
+        t = Number((t + stepDt).toFixed(4));
+        totalInjected += res.injectedMassUg;
+        totalOutflow += res.boundaryOutflowUg;
+        totalDecayed += res.decayedMassUg;
+        stepsExecuted++;
+
+        const summary = integrateConcentration(currentC, nx, ny, dx, dy);
+        let selVal = 0;
+        if (cur.selectedPoint) {
+          const { col, row } = cur.selectedPoint;
+          if (col >= 0 && col < nx && row >= 0 && row < ny) {
+            selVal = currentC[idx(col, row, nx)];
+          }
         }
+        newPoints.push({
+          t,
+          totalMass: summary.totalMass,
+          avgConc: summary.averageConcentration,
+          maxConc: summary.maxConcentration,
+          selectedConc: selVal,
+        });
       }
 
-      const point: TimeSeriesPoint = {
-        t: nextT,
-        totalMass: summary.totalMass,
-        avgConc: summary.averageConcentration,
-        maxConc: summary.maxConcentration,
-        selectedConc: selVal,
-      };
+      if (stepsExecuted === 0) return;
 
       dispatch({
-        type: 'TICK_STEP',
-        newC: nextC,
-        newT: nextT,
-        historyPoint: point,
+        type: 'BATCH_STEP',
+        newC: currentC,
+        newT: t,
+        stepsExecuted,
+        newHistoryPoints: newPoints,
+        injectedUg: totalInjected,
+        outflowUg: totalOutflow,
+        decayedUg: totalDecayed,
       });
-    } catch (err: any) {
-      console.error('Solver calculation error:', err);
+
+      setTimelineFrames((prev) => {
+        const nextFrames = [...prev, { t, C: new Float64Array(currentC) }];
+        return nextFrames.length > 60 ? nextFrames.slice(-60) : nextFrames;
+      });
+    } catch (err: unknown) {
       dispatch({ type: 'PAUSE' });
-      dispatch({ type: 'SET_WARNING', msg: `Simulation halted: ${err.message}` });
+      dispatch({
+        type: 'SET_WARNING',
+        msg: `Simulation halted: ${err instanceof Error ? err.message : 'Solver error'}`,
+      });
     }
   };
 
-  // Animation rAF loop
   useEffect(() => {
     if (!state.isRunning) {
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
       return;
     }
 
-    let isSubscribed = true;
-
+    let active = true;
     const loop = () => {
-      if (!isSubscribed) return;
-      if (stateRef.current.isRunning && !stateRef.current.isComplete) {
-        // Run configured animation steps per frame
-        const stepsPerFrame = Math.max(1, Math.min(10, stateRef.current.params.animationSpeed));
-        for (let s = 0; s < stepsPerFrame; s++) {
-          if (stateRef.current.isComplete) break;
-          executeStep();
-        }
+      if (!active) return;
+      const cur = stateRef.current;
+      if (cur.isRunning && !cur.isComplete) {
+        const stepsPerFrame = Math.max(1, Math.min(8, cur.params.animationSpeed));
+        executeBatch(stepsPerFrame);
       }
       if (stateRef.current.isRunning && !stateRef.current.isComplete) {
         animFrameRef.current = requestAnimationFrame(loop);
@@ -235,37 +373,48 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     };
 
     animFrameRef.current = requestAnimationFrame(loop);
-
     return () => {
-      isSubscribed = false;
+      active = false;
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
   }, [state.isRunning]);
 
-  // Context API methods
   const startSimulation = () => dispatch({ type: 'START' });
   const pauseSimulation = () => dispatch({ type: 'PAUSE' });
-  const resetSimulation = () => dispatch({ type: 'RESET' });
-  const stepSimulationOnce = () => executeStep();
+  const stopSimulation = () => dispatch({ type: 'STOP' });
+  const resetSimulation = () => {
+    setTimelineFrames([]);
+    dispatch({ type: 'RESET' });
+  };
+  const stepSimulationOnce = () => executeBatch(1);
+
+  const seekTimeline = (targetT: number) => {
+    if (timelineFrames.length === 0) return;
+    let closest = timelineFrames[0];
+    let minDiff = Math.abs(closest.t - targetT);
+    for (const f of timelineFrames) {
+      const d = Math.abs(f.t - targetT);
+      if (d < minDiff) {
+        minDiff = d;
+        closest = f;
+      }
+    }
+    dispatch({ type: 'SEEK', C: new Float64Array(closest.C), t: closest.t });
+  };
 
   const updateParams = (updates: Partial<SimulationParams>) => {
     dispatch({ type: 'UPDATE_PARAMS', updates });
   };
 
-  const updateWind = (speed: number, directionDeg: number) => {
-    // Meteorological to Cartesian: 0° is North (wind from North blows South), 90° is East
-    // Or standard vector angle: let's map directionDeg so 0° blows East, 90° blows North
-    // Standard math angle θ:
-    const rad = (directionDeg * Math.PI) / 180;
-    const ux = speed * Math.cos(rad);
-    const uy = speed * Math.sin(rad);
-
+  const updateWind = (speed: number, windFromDeg: number) => {
+    const { ux, uy } = meteorologicalToCartesian(speed, windFromDeg);
     dispatch({
       type: 'UPDATE_PARAMS',
       updates: {
         wind: {
+          ...stateRef.current.params.wind,
           speed,
-          directionDeg,
+          directionDeg: windFromDeg,
           ux,
           uy,
         },
@@ -273,45 +422,134 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     });
   };
 
-  const addSource = (x: number, y: number, rate = 30, label = 'Emission Source') => {
-    const newSrc: EmissionSource = {
-      id: 'src_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
-      x,
-      y,
-      rate,
-      label,
-      color: '#FFFFFF',
-    };
+  const applyWeatherSnapshot = (weather: WeatherSnapshot) => {
+    const { ux, uy } = meteorologicalToCartesian(weather.windSpeedMs, weather.windFromDeg);
     dispatch({
       type: 'UPDATE_PARAMS',
       updates: {
-        sources: [...state.params.sources, newSrc],
+        weather,
+        wind: {
+          ...stateRef.current.params.wind,
+          speed: weather.windSpeedMs,
+          directionDeg: weather.windFromDeg,
+          ux,
+          uy,
+        },
       },
     });
   };
 
-  const updateSource = (id: string, updates: Partial<EmissionSource>) => {
-    const updated = state.params.sources.map(s => (s.id === id ? { ...s, ...updates } : s));
+  const setGeographicDomain = (centerLat: number, centerLng: number, sizeM: number, label?: string) => {
+    const cur = stateRef.current;
+    const newGrid = buildGeoreferencedGrid(
+      centerLat,
+      centerLng,
+      sizeM,
+      sizeM,
+      cur.params.grid.nx,
+      cur.params.grid.ny,
+      label
+    );
+    // Reproject existing sources if they have lat/lng, otherwise keep centered
+    const remappedSources = cur.params.sources.map((s) => {
+      if (s.lat !== undefined && s.lng !== undefined) {
+        const gc = latLngToGridCoords(s.lat, s.lng, newGrid);
+        return { ...s, x: gc.x, y: gc.y };
+      }
+      const ll = gridCoordsToLatLng(s.x, s.y, newGrid);
+      return { ...s, lat: ll.lat, lng: ll.lng };
+    });
+
+    setTimelineFrames([]);
+    dispatch({
+      type: 'LOAD_PARAMS',
+      params: { ...cur.params, grid: newGrid, sources: remappedSources },
+    });
+  };
+
+  const addSource = (
+    x: number,
+    y: number,
+    rate = 150000,
+    label = 'Emission Source',
+    extra?: Partial<EmissionSource>
+  ) => {
+    const ll = gridCoordsToLatLng(x, y, stateRef.current.params.grid);
+    const newSrc: EmissionSource = {
+      id: 'src_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+      x,
+      y,
+      lat: ll.lat,
+      lng: ll.lng,
+      rate,
+      label,
+      color: '#FFFFFF',
+      kind: 'point',
+      enabled: true,
+      pollutant: stateRef.current.params.pollutant ?? 'PM2.5',
+      dataOrigin: 'user',
+      ...extra,
+    };
     dispatch({
       type: 'UPDATE_PARAMS',
-      updates: { sources: updated },
+      updates: { sources: [...stateRef.current.params.sources, newSrc] },
     });
+  };
+
+  const addGeoSource = (
+    lat: number,
+    lng: number,
+    rate: number,
+    label: string,
+    extra?: Partial<EmissionSource>
+  ) => {
+    const gc = latLngToGridCoords(lat, lng, stateRef.current.params.grid);
+    const lineCoords = extra?.lineCoords?.map((pt) => {
+      const lgc = latLngToGridCoords(pt.lat, pt.lng, stateRef.current.params.grid);
+      return { ...pt, x: lgc.x, y: lgc.y };
+    });
+    const polygonCoords = extra?.polygonCoords?.map((pt) => {
+      const pgc = latLngToGridCoords(pt.lat, pt.lng, stateRef.current.params.grid);
+      return { ...pt, x: pgc.x, y: pgc.y };
+    });
+
+    const newSrc: EmissionSource = {
+      id: 'src_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+      x: gc.x,
+      y: gc.y,
+      lat,
+      lng,
+      rate,
+      label,
+      color: '#FFFFFF',
+      kind: extra?.kind ?? 'point',
+      enabled: true,
+      pollutant: stateRef.current.params.pollutant ?? 'PM2.5',
+      dataOrigin: 'user',
+      ...extra,
+      lineCoords,
+      polygonCoords,
+    };
+    dispatch({
+      type: 'UPDATE_PARAMS',
+      updates: { sources: [...stateRef.current.params.sources, newSrc] },
+    });
+  };
+
+  const updateSource = (id: string, updates: Partial<EmissionSource>) => {
+    const updated = stateRef.current.params.sources.map((s) => (s.id === id ? { ...s, ...updates } : s));
+    dispatch({ type: 'UPDATE_PARAMS', updates: { sources: updated } });
   };
 
   const removeSource = (id: string) => {
     dispatch({
       type: 'UPDATE_PARAMS',
-      updates: {
-        sources: state.params.sources.filter(s => s.id !== id),
-      },
+      updates: { sources: stateRef.current.params.sources.filter((s) => s.id !== id) },
     });
   };
 
   const clearSources = () => {
-    dispatch({
-      type: 'UPDATE_PARAMS',
-      updates: { sources: [] },
-    });
+    dispatch({ type: 'UPDATE_PARAMS', updates: { sources: [] } });
   };
 
   const setSelectedPoint = (pt: GridPoint | null) => {
@@ -320,9 +558,18 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const loadScenarioById = (id: string) => {
     const scenarios = loadSavedScenarios();
-    const found = scenarios.find(s => s.id === id);
+    const found = scenarios.find((s) => s.id === id);
     if (found) {
+      setTimelineFrames([]);
       dispatch({ type: 'LOAD_PARAMS', params: found.params });
+    }
+  };
+
+  const loadPresetById = (id: string) => {
+    const preset = GUIDED_PRESETS.find((p) => p.id === id);
+    if (preset) {
+      setTimelineFrames([]);
+      dispatch({ type: 'LOAD_PARAMS', params: preset.params as SimulationParams });
     }
   };
 
@@ -333,22 +580,56 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     saveScenario(name, cur.params, cur.history, summary.maxConcentration, summary.totalMass);
   };
 
+  const runStationOptimization = () => {
+    const cur = stateRef.current;
+    const evaluatedRecs = evaluateReceptors(cur.C, cur.params.grid, receptors);
+    setReceptors(evaluatedRecs);
+    const res = optimizeMonitoringStations(
+      cur.C,
+      cur.params,
+      evaluatedRecs,
+      existingStations,
+      optimizerConfig
+    );
+    setOptimizationResult(res);
+    if (res.recommendations.length > 0) {
+      setSelectedStation(res.recommendations[0]);
+    }
+  };
+
   return (
     <SimulationContext.Provider
       value={{
         state,
+        timelineFrames,
+        seekTimeline,
+        receptors,
+        setReceptors,
+        existingStations,
+        setExistingStations,
+        optimizationResult,
+        optimizerConfig,
+        setOptimizerConfig,
+        runStationOptimization,
+        selectedStation,
+        setSelectedStation,
         startSimulation,
         pauseSimulation,
+        stopSimulation,
         resetSimulation,
         stepSimulationOnce,
         updateParams,
         updateWind,
+        applyWeatherSnapshot,
+        setGeographicDomain,
         addSource,
+        addGeoSource,
         updateSource,
         removeSource,
         clearSources,
         setSelectedPoint,
         loadScenarioById,
+        loadPresetById,
         saveCurrentScenario,
       }}
     >

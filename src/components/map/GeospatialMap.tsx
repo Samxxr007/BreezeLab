@@ -1,0 +1,747 @@
+// BreezeLab 2.0 – Interactive Georeferenced Map & Scientific Overlay
+//
+// Uses MapLibre GL JS with MapTiler (when VITE_MAPTILER_API_KEY is set) or
+// Carto/OSM raster fallback. Binds the numerical PDE concentration grid to
+// exact WGS84 geographic bounds so the plume remains locked during zoom, pan,
+// rotation, and 3-D pitch.
+
+import React, { useEffect, useRef, useState } from 'react';
+import * as maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import { useSimulation } from '../../state/simulationStore';
+import { idx } from '../../simulation/grid';
+import { getInterpolatedColor } from '../simulation/canvasRenderer';
+import { gridCoordsToLatLng, latLngToGridCoords } from '../../geospatial/projection';
+import { generateSpatialWindField } from '../../simulation/windFields';
+import { advectParticles, spawnParticlesFromSources, type TracerParticle } from '../../simulation/particleModel';
+import type { CandidateOsmEmitter } from '../../geospatial/osmService';
+import { Layers, Maximize2, Crosshair, Compass, Eye } from 'lucide-react';
+
+export type BasemapStyle = 'dark' | 'streets' | 'satellite';
+
+interface GeospatialMapProps {
+  interactive?: boolean;
+  heightClass?: string;
+  basemap?: BasemapStyle;
+  opacity?: number;
+  fixedMaxScale?: number;
+  showHeatmap?: boolean;
+  showWindVectors?: boolean;
+  showParticles?: boolean;
+  showGridBounds?: boolean;
+  showReceptors?: boolean;
+  showExistingStations?: boolean;
+  showRecommendedStations?: boolean;
+  show3dSurface?: boolean;
+  osmCandidates?: CandidateOsmEmitter[];
+  onSelectOsmCandidate?: (cand: CandidateOsmEmitter) => void;
+  placeSourceMode?: 'none' | 'point' | 'line' | 'area';
+  onPlaceComplete?: () => void;
+}
+
+function getMapStyle(basemap: BasemapStyle): maplibregl.StyleSpecification | string {
+  const maptilerKey = (import.meta.env.VITE_MAPTILER_API_KEY as string | undefined)?.trim();
+
+  if (maptilerKey) {
+    if (basemap === 'satellite') {
+      return `https://api.maptiler.com/maps/hybrid/style.json?key=${maptilerKey}`;
+    }
+    if (basemap === 'streets') {
+      return `https://api.maptiler.com/maps/streets-v2/style.json?key=${maptilerKey}`;
+    }
+    return `https://api.maptiler.com/maps/dataviz-dark/style.json?key=${maptilerKey}`;
+  }
+
+  // Zero-config fallback raster style (Carto Dark Matter / OSM)
+  const tileUrl =
+    basemap === 'streets'
+      ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+      : 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png';
+
+  const attribution =
+    basemap === 'streets'
+      ? '© OpenStreetMap contributors'
+      : '© OpenStreetMap contributors © CARTO';
+
+  return {
+    version: 8,
+    sources: {
+      'base-raster': {
+        type: 'raster',
+        tiles: [tileUrl],
+        tileSize: 256,
+        attribution,
+      },
+    },
+    layers: [
+      {
+        id: 'base-raster-layer',
+        type: 'raster',
+        source: 'base-raster',
+      },
+    ],
+  };
+}
+
+export const GeospatialMap: React.FC<GeospatialMapProps> = ({
+  interactive = true,
+  heightClass = 'h-full min-h-[520px]',
+  basemap = 'dark',
+  opacity = 0.72,
+  fixedMaxScale,
+  showHeatmap = true,
+  showWindVectors = true,
+  showParticles = true,
+  showGridBounds = true,
+  showReceptors = true,
+  showExistingStations = true,
+  showRecommendedStations = true,
+  show3dSurface = false,
+  osmCandidates = [],
+  onSelectOsmCandidate,
+  placeSourceMode = 'none',
+  onPlaceComplete,
+}) => {
+  const {
+    state,
+    receptors,
+    existingStations,
+    optimizationResult,
+    selectedStation,
+    setSelectedStation,
+    setSelectedPoint,
+    addGeoSource,
+  } = useSimulation();
+
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const heatmapOffscreenRef = useRef<HTMLCanvasElement | null>(null);
+  const particlesRef = useRef<TracerParticle[]>([]);
+  const [mapReady, setMapReady] = useState(false);
+  const [hoverInfo, setHoverInfo] = useState<{ lat: number; lng: number; conc?: number } | null>(null);
+
+  const bounds = state.params.grid.bounds;
+  const centerLat = bounds?.centerLat ?? 13.165;
+  const centerLng = bounds?.centerLng ?? 80.265;
+
+  // Initialize MapLibre instance
+  useEffect(() => {
+    if (!mapContainerRef.current) return;
+
+    const map = new maplibregl.Map({
+      container: mapContainerRef.current,
+      style: getMapStyle(basemap),
+      center: [centerLng, centerLat],
+      zoom: 13.2,
+      pitch: show3dSurface ? 45 : 0,
+      bearing: 0,
+      canvasContextAttributes: { preserveDrawingBuffer: true },
+    });
+
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+    map.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: 'metric' }), 'bottom-left');
+    map.addControl(new maplibregl.FullscreenControl(), 'top-right');
+
+    map.on('load', () => {
+      setMapReady(true);
+    });
+
+    mapRef.current = map;
+    return () => {
+      setMapReady(false);
+      map.remove();
+      mapRef.current = null;
+    };
+  }, [basemap]);
+
+  // Recenter when domain changes significantly
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !bounds) return;
+    map.easeTo({
+      center: [bounds.centerLng, bounds.centerLat],
+      pitch: show3dSurface ? 45 : 0,
+      duration: 650,
+    });
+  }, [bounds?.centerLat, bounds?.centerLng, bounds?.north, show3dSurface]);
+
+  // Update georeferenced concentration heatmap & 3D extrusion layer on MapLibre
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !bounds) return;
+
+    const { nx, ny } = state.params.grid;
+    const { C } = state;
+
+    // 1. Render concentration field to offscreen canvas
+    if (!heatmapOffscreenRef.current) {
+      heatmapOffscreenRef.current = document.createElement('canvas');
+    }
+    const offscreen = heatmapOffscreenRef.current;
+    offscreen.width = nx;
+    offscreen.height = ny;
+    const ctx = offscreen.getContext('2d');
+    if (!ctx) return;
+
+    let maxConc = fixedMaxScale ?? 0;
+    if (!fixedMaxScale) {
+      for (let i = 0; i < C.length; i++) {
+        if (C[i] > maxConc) maxConc = C[i];
+      }
+    }
+    const normBase = maxConc > 1e-4 ? maxConc : 10.0;
+
+    ctx.clearRect(0, 0, nx, ny);
+    for (let r = 0; r < ny; r++) {
+      // Canvas y=0 is top (North = row ny-1)
+      const yCanvas = ny - 1 - r;
+      for (let c = 0; c < nx; c++) {
+        const val = C[idx(c, r, nx)];
+        if (val > 1e-4) {
+          const norm = Math.min(1, val / normBase);
+          ctx.fillStyle = getInterpolatedColor(norm);
+          ctx.globalAlpha = Math.min(0.95, 0.18 + 0.82 * Math.pow(norm, 0.55));
+          ctx.fillRect(c, yCanvas, 1, 1);
+        }
+      }
+    }
+
+    const dataUrl = offscreen.toDataURL('image/png');
+    const coords: [[number, number], [number, number], [number, number], [number, number]] = [
+      [bounds.west, bounds.north],
+      [bounds.east, bounds.north],
+      [bounds.east, bounds.south],
+      [bounds.west, bounds.south],
+    ];
+
+    const imgSource = map.getSource('breezelab-heatmap') as maplibregl.ImageSource | undefined;
+    if (imgSource) {
+      imgSource.updateImage({ url: dataUrl, coordinates: coords });
+    } else {
+      map.addSource('breezelab-heatmap', {
+        type: 'image',
+        url: dataUrl,
+        coordinates: coords,
+      });
+      map.addLayer({
+        id: 'breezelab-heatmap-layer',
+        type: 'raster',
+        source: 'breezelab-heatmap',
+        paint: {
+          'raster-opacity': showHeatmap ? opacity : 0,
+          'raster-resampling': 'linear',
+        },
+      });
+    }
+
+    if (map.getLayer('breezelab-heatmap-layer')) {
+      map.setPaintProperty('breezelab-heatmap-layer', 'raster-opacity', showHeatmap ? opacity : 0);
+    }
+
+    // 2. Domain boundary box GeoJSON
+    const boxGeoJson = {
+      type: 'FeatureCollection' as const,
+      features: showGridBounds
+        ? [
+            {
+              type: 'Feature' as const,
+              properties: {},
+              geometry: {
+                type: 'Polygon' as const,
+                coordinates: [
+                  [
+                    [bounds.west, bounds.south],
+                    [bounds.east, bounds.south],
+                    [bounds.east, bounds.north],
+                    [bounds.west, bounds.north],
+                    [bounds.west, bounds.south],
+                  ],
+                ],
+              },
+            },
+          ]
+        : [],
+    };
+
+    const boxSrc = map.getSource('breezelab-bounds') as maplibregl.GeoJSONSource | undefined;
+    if (boxSrc) {
+      boxSrc.setData(boxGeoJson);
+    } else {
+      map.addSource('breezelab-bounds', { type: 'geojson', data: boxGeoJson });
+      map.addLayer({
+        id: 'breezelab-bounds-line',
+        type: 'line',
+        source: 'breezelab-bounds',
+        paint: {
+          'line-color': '#35C8CF',
+          'line-width': 2,
+          'line-dasharray': [4, 3],
+        },
+      });
+    }
+
+    // 3. Optional 3D concentration surface (fill-extrusion)
+    const extrudeFeatures: Array<{
+      type: 'Feature';
+      properties: { height: number; color: string };
+      geometry: { type: 'Polygon'; coordinates: number[][][] };
+    }> = [];
+    if (show3dSurface) {
+      const stride = Math.max(1, Math.floor(nx / 24));
+      for (let r = 0; r < ny - stride; r += stride) {
+        for (let c = 0; c < nx - stride; c += stride) {
+          const val = C[idx(c, r, nx)];
+          if (val <= 1e-3) continue;
+          const sw = gridCoordsToLatLng(c, r, state.params.grid);
+          const ne = gridCoordsToLatLng(c + stride, r + stride, state.params.grid);
+          const norm = Math.min(1, val / normBase);
+          extrudeFeatures.push({
+            type: 'Feature',
+            properties: {
+              height: norm * 280,
+              color: getInterpolatedColor(norm),
+            },
+            geometry: {
+              type: 'Polygon',
+              coordinates: [
+                [
+                  [sw.lng, sw.lat],
+                  [ne.lng, sw.lat],
+                  [ne.lng, ne.lat],
+                  [sw.lng, ne.lat],
+                  [sw.lng, sw.lat],
+                ],
+              ],
+            },
+          });
+        }
+      }
+    }
+
+    const extSrc = map.getSource('breezelab-3d') as maplibregl.GeoJSONSource | undefined;
+    const extData = { type: 'FeatureCollection' as const, features: extrudeFeatures };
+    if (extSrc) {
+      extSrc.setData(extData);
+    } else {
+      map.addSource('breezelab-3d', { type: 'geojson', data: extData });
+      map.addLayer({
+        id: 'breezelab-3d-layer',
+        type: 'fill-extrusion',
+        source: 'breezelab-3d',
+        paint: {
+          'fill-extrusion-color': ['get', 'color'],
+          'fill-extrusion-height': ['get', 'height'],
+          'fill-extrusion-opacity': 0.78,
+        },
+      });
+    }
+  }, [state.C, state.params.grid, mapReady, bounds, showHeatmap, opacity, fixedMaxScale, showGridBounds, show3dSurface]);
+
+  // Synchronized Canvas Overlay for Wind Arrows, Animated Plume Tracers, Sources, Receptors & Stations
+  useEffect(() => {
+    const map = mapRef.current;
+    const canvas = overlayCanvasRef.current;
+    if (!map || !canvas || !mapReady || !bounds) return;
+
+    if (particlesRef.current.length === 0 && state.params.sources.length > 0) {
+      particlesRef.current = spawnParticlesFromSources(state.params, 14);
+    }
+
+    let rafId = 0;
+    const drawOverlay = () => {
+      const parent = mapContainerRef.current;
+      if (!parent) return;
+      if (canvas.width !== parent.clientWidth || canvas.height !== parent.clientHeight) {
+        canvas.width = parent.clientWidth;
+        canvas.height = parent.clientHeight;
+      }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // A. Wind Vector Arrows across domain
+      if (showWindVectors) {
+        const { nx, ny } = state.params.grid;
+        const spatial = generateSpatialWindField(state.params.grid, state.params.wind);
+        const step = Math.max(4, Math.floor(nx / 7));
+
+        ctx.strokeStyle = 'rgba(215, 245, 233, 0.72)';
+        ctx.fillStyle = 'rgba(53, 200, 207, 0.9)';
+        ctx.lineWidth = 1.4;
+
+        for (let r = Math.floor(step / 2); r < ny; r += step) {
+          for (let c = Math.floor(step / 2); c < nx; c += step) {
+            const i = idx(c, r, nx);
+            const ux = spatial.uxField[i];
+            const uy = spatial.uyField[i];
+            const spd = Math.hypot(ux, uy);
+            if (spd < 0.05) continue;
+
+            const ll = gridCoordsToLatLng(c, r, state.params.grid);
+            const p = map.project([ll.lng, ll.lat]);
+            const angle = Math.atan2(-uy, ux);
+            const len = Math.min(26, 10 + spd * 2.5);
+
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(angle);
+            ctx.beginPath();
+            ctx.moveTo(-len / 2, 0);
+            ctx.lineTo(len / 2, 0);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(len / 2, 0);
+            ctx.lineTo(len / 2 - 5, -3);
+            ctx.lineTo(len / 2 - 5, 3);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
+
+      // B. Animated Plume Tracer Particles (advected by numerical wind + diffusion)
+      if (showParticles && state.params.sources.length > 0) {
+        if (state.isRunning || state.params.modelMode === 'particles') {
+          particlesRef.current = advectParticles(particlesRef.current, state.params, 0.6);
+        }
+        for (const pt of particlesRef.current) {
+          const ll = gridCoordsToLatLng(pt.x, pt.y, state.params.grid);
+          const px = map.project([ll.lng, ll.lat]);
+          const alpha = Math.max(0.08, 1 - pt.age / pt.maxAge) * 0.65;
+          ctx.beginPath();
+          ctx.arc(px.x, px.y, 2.3, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(234, 241, 247, ${alpha.toFixed(2)})`;
+          ctx.fill();
+        }
+      }
+
+      // C. OSM Candidate Facilities (unconfirmed)
+      for (const cand of osmCandidates) {
+        const px = map.project([cand.lng, cand.lat]);
+        ctx.beginPath();
+        ctx.arc(px.x, px.y, 5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(130, 146, 166, 0.45)';
+        ctx.fill();
+        ctx.strokeStyle = '#8292A6';
+        ctx.setLineDash([2, 2]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // D. Active Emission Sources (Point, Line, Area)
+      for (const src of state.params.sources) {
+        if (src.enabled === false) continue;
+        if (src.kind === 'line' && src.lineCoords && src.lineCoords.length >= 2) {
+          ctx.beginPath();
+          src.lineCoords.forEach((pt, idxPt) => {
+            const p = map.project([pt.lng, pt.lat]);
+            if (idxPt === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          });
+          ctx.strokeStyle = '#F59E35';
+          ctx.lineWidth = 4;
+          ctx.stroke();
+        }
+        if (src.kind === 'area' && src.polygonCoords && src.polygonCoords.length >= 3) {
+          ctx.beginPath();
+          src.polygonCoords.forEach((pt, idxPt) => {
+            const p = map.project([pt.lng, pt.lat]);
+            if (idxPt === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          });
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(245, 158, 53, 0.22)';
+          ctx.fill();
+          ctx.strokeStyle = '#F59E35';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        const lat = src.lat ?? gridCoordsToLatLng(src.x, src.y, state.params.grid).lat;
+        const lng = src.lng ?? gridCoordsToLatLng(src.x, src.y, state.params.grid).lng;
+        const p = map.project([lng, lat]);
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 10, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.strokeStyle = '#D93434';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#EAF1F7';
+        ctx.font = 'bold 10px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(src.label, p.x, p.y - 13);
+      }
+
+      // E. Sensitive Receptors (Schools, Hospitals, Residential)
+      if (showReceptors) {
+        for (const rec of receptors) {
+          const p = map.project([rec.lng, rec.lat]);
+          ctx.beginPath();
+          ctx.rect(p.x - 4, p.y - 4, 8, 8);
+          ctx.fillStyle = rec.category === 'hospital' ? '#D93434' : rec.category === 'school' ? '#F2DF54' : '#35C8CF';
+          ctx.fill();
+          ctx.strokeStyle = '#0B1220';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+      }
+
+      // F. Existing Monitoring Stations (CPCB / OpenAQ / CSV)
+      if (showExistingStations) {
+        for (const st of existingStations) {
+          const p = map.project([st.lng, st.lat]);
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y - 7);
+          ctx.lineTo(p.x + 6, p.y + 5);
+          ctx.lineTo(p.x - 6, p.y + 5);
+          ctx.closePath();
+          ctx.fillStyle = '#8292A6';
+          ctx.fill();
+          ctx.strokeStyle = '#EAF1F7';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+      }
+
+      // G. Recommended Monitoring Stations (Optimizer Output)
+      if (showRecommendedStations && optimizationResult) {
+        for (const recSt of optimizationResult.recommendations) {
+          const p = map.project([recSt.lng, recSt.lat]);
+          const isSel = selectedStation?.id === recSt.id;
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, isSel ? 13 : 9, 0, Math.PI * 2);
+          ctx.fillStyle = isSel ? 'rgba(23, 184, 151, 0.35)' : 'rgba(53, 200, 207, 0.25)';
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+          ctx.fillStyle = '#17B897';
+          ctx.fill();
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = isSel ? 2.5 : 1.5;
+          ctx.stroke();
+
+          ctx.fillStyle = '#EAF1F7';
+          ctx.font = 'bold 10px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(recSt.id, p.x, p.y - 12);
+        }
+      }
+
+      // H. Selected Inspection Point
+      if (state.selectedPoint) {
+        const ll = gridCoordsToLatLng(state.selectedPoint.col, state.selectedPoint.row, state.params.grid);
+        const p = map.project([ll.lng, ll.lat]);
+        ctx.strokeStyle = '#35C8CF';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(p.x - 12, p.y);
+        ctx.lineTo(p.x + 12, p.y);
+        ctx.moveTo(p.x, p.y - 12);
+        ctx.lineTo(p.x, p.y + 12);
+        ctx.stroke();
+      }
+
+      if (state.isRunning || showParticles) {
+        rafId = requestAnimationFrame(drawOverlay);
+      }
+    };
+
+    drawOverlay();
+    map.on('move', drawOverlay);
+    map.on('resize', drawOverlay);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      map.off('move', drawOverlay);
+      map.off('resize', drawOverlay);
+    };
+  }, [
+    mapReady,
+    bounds,
+    state.params,
+    state.isRunning,
+    state.selectedPoint,
+    showWindVectors,
+    showParticles,
+    showReceptors,
+    showExistingStations,
+    showRecommendedStations,
+    receptors,
+    existingStations,
+    optimizationResult,
+    selectedStation,
+    osmCandidates,
+  ]);
+
+  // Handle Map Clicks (inspect cell, select recommended station, or place source)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !interactive) return;
+
+    const handleClick = (e: maplibregl.MapMouseEvent) => {
+      const { lng, lat } = e.lngLat;
+
+      // 1. Check if clicked near a recommended monitoring station
+      if (optimizationResult && showRecommendedStations) {
+        for (const st of optimizationResult.recommendations) {
+          const p1 = map.project([st.lng, st.lat]);
+          const p2 = map.project([lng, lat]);
+          if (Math.hypot(p1.x - p2.x, p1.y - p2.y) < 16) {
+            setSelectedStation(st);
+            return;
+          }
+        }
+      }
+
+      // 2. Check if clicked near an OSM candidate emitter
+      for (const cand of osmCandidates) {
+        const p1 = map.project([cand.lng, cand.lat]);
+        const p2 = map.project([lng, lat]);
+        if (Math.hypot(p1.x - p2.x, p1.y - p2.y) < 14 && onSelectOsmCandidate) {
+          onSelectOsmCandidate(cand);
+          return;
+        }
+      }
+
+      // 3. Place new emission source if active
+      if (placeSourceMode !== 'none') {
+        addGeoSource(lat, lng, 150000, `User ${placeSourceMode.toUpperCase()} Source`, {
+          kind: placeSourceMode,
+          dataOrigin: 'user',
+        });
+        onPlaceComplete?.();
+        return;
+      }
+
+      // 4. Inspect grid concentration cell
+      const gc = latLngToGridCoords(lat, lng, state.params.grid);
+      if (gc.inside) {
+        const col = Math.max(0, Math.min(state.params.grid.nx - 1, Math.round(gc.x)));
+        const row = Math.max(0, Math.min(state.params.grid.ny - 1, Math.round(gc.y)));
+        setSelectedPoint({ col, row });
+      }
+    };
+
+    const handleMove = (e: maplibregl.MapMouseEvent) => {
+      const { lng, lat } = e.lngLat;
+      const gc = latLngToGridCoords(lat, lng, state.params.grid);
+      let conc: number | undefined;
+      if (gc.inside) {
+        const col = Math.max(0, Math.min(state.params.grid.nx - 1, Math.round(gc.x)));
+        const row = Math.max(0, Math.min(state.params.grid.ny - 1, Math.round(gc.y)));
+        conc = state.C[idx(col, row, state.params.grid.nx)];
+      }
+      setHoverInfo({ lat, lng, conc });
+    };
+
+    map.on('click', handleClick);
+    map.on('mousemove', handleMove);
+    return () => {
+      map.off('click', handleClick);
+      map.off('mousemove', handleMove);
+    };
+  }, [
+    mapReady,
+    interactive,
+    state.params.grid,
+    state.C,
+    placeSourceMode,
+    optimizationResult,
+    showRecommendedStations,
+    osmCandidates,
+  ]);
+
+  const maxDisp =
+    fixedMaxScale ?? Math.max(10, ...state.history.slice(-1).map((h) => h.maxConc));
+
+  return (
+    <div className={`relative w-full ${heightClass} bg-[#0B1220] rounded-lg border border-[#223247] overflow-hidden`}>
+      <div ref={mapContainerRef} className="w-full h-full" />
+      <canvas
+        ref={overlayCanvasRef}
+        className="absolute inset-0 pointer-events-none w-full h-full"
+      />
+
+      {/* Coordinate & Concentration HUD */}
+      {hoverInfo && (
+        <div className="absolute top-3 left-3 bg-[#111C2C]/90 border border-[#25364C] rounded px-3 py-1.5 text-[11px] font-mono text-[#EAF1F7] pointer-events-none flex items-center gap-3">
+          <span className="flex items-center gap-1 text-[#35C8CF]">
+            <Crosshair className="w-3.5 h-3.5" />
+            {hoverInfo.lat.toFixed(5)}, {hoverInfo.lng.toFixed(5)}
+          </span>
+          {hoverInfo.conc !== undefined && (
+            <span className="text-[#F2DF54] font-semibold">
+              C = {hoverInfo.conc.toFixed(2)} µg/m²
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Mode Badge */}
+      <div className="absolute top-3 left-1/2 -translate-x-1/2 bg-[#111C2C]/90 border border-[#25364C] rounded px-3 py-1 text-[10px] font-mono text-[#8292A6] pointer-events-none flex items-center gap-2">
+        <Compass className="w-3 h-3 text-[#17B897]" />
+        <span>
+          UTM Zone {state.params.grid.origin?.utmZone ?? 44}
+          {state.params.grid.origin?.hemisphere ?? 'N'} · Δx={state.params.grid.dx.toFixed(1)}m · t={state.t.toFixed(1)}s
+        </span>
+      </div>
+
+      {/* Concentration Color Scale Legend */}
+      <div className="absolute bottom-8 right-3 bg-[#111C2C]/92 border border-[#25364C] rounded p-2.5 text-[10px] text-[#EAF1F7] pointer-events-none w-48">
+        <div className="flex justify-between font-mono mb-1">
+          <span className="text-[#8292A6]">MODELLED CONC.</span>
+          <span className="text-[#35C8CF]">µg/m²</span>
+        </div>
+        <div
+          className="h-2.5 w-full rounded"
+          style={{
+            background:
+              'linear-gradient(to right, #163B70 0%, #1677A7 20%, #29B9B7 40%, #F2DF54 60%, #F59E35 80%, #D93434 100%)',
+          }}
+        />
+        <div className="flex justify-between font-mono text-[9px] text-[#8292A6] mt-1">
+          <span>0</span>
+          <span>{(maxDisp * 0.5).toFixed(0)}</span>
+          <span>{maxDisp.toFixed(0)}</span>
+        </div>
+        {show3dSurface && (
+          <div className="mt-1.5 pt-1 border-t border-[#25364C] text-[9px] text-[#F2DF54]">
+            3D height = concentration magnitude, not plume altitude.
+          </div>
+        )}
+      </div>
+
+      {/* Map Legend Key */}
+      <div className="absolute bottom-8 left-3 bg-[#111C2C]/90 border border-[#25364C] rounded px-2.5 py-1.5 text-[10px] text-[#EAF1F7] pointer-events-none flex flex-wrap gap-3">
+        <span className="flex items-center gap-1">
+          <span className="w-2.5 h-2.5 rounded-full bg-white border border-[#D93434] inline-block" /> Source
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#17B897] border border-white inline-block" /> Proposed Stn
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="w-2.5 h-2.5 bg-[#F2DF54] inline-block" /> Receptor
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="text-[#8292A6]">▲</span> Existing Stn
+        </span>
+      </div>
+    </div>
+  );
+};

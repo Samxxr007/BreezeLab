@@ -1,240 +1,156 @@
-// BreezeLab – Reports, Charts & Export Page
-// Real computed time-series visualization, CSV generation, printable PDF/HTML report, and scenario comparison.
+// BreezeLab 2.0 – Scientific Reports & GIS Exports
 
-import React, { useState } from 'react';
+import React from 'react';
 import { useSimulation } from '../state/simulationStore';
-import { loadSavedScenarios } from '../state/persistence';
-import { downloadSimulationCSV } from '../simulation/exportUtils';
 import {
-  Printer,
-  GitCompare,
-  FileSpreadsheet,
-} from 'lucide-react';
-import {
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-  Legend,
-} from 'recharts';
+  downloadSimulationCSV,
+  generateConcentrationGeoJSON,
+  generateStationsKML,
+  triggerFileDownload,
+} from '../simulation/exportUtils';
+import { analyzeHotspots } from '../analysis/hotspotReceptor';
+import { Printer, FileSpreadsheet, Globe, FileJson, MapPin } from 'lucide-react';
+import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts';
 
 export const ReportsPage: React.FC = () => {
-  const { state } = useSimulation();
-  const scenarios = loadSavedScenarios();
+  const { state, optimizationResult } = useSimulation();
+  const hotspots = analyzeHotspots(state.C, state.params, state.history, 50);
 
-  const [compareScenarioId, setCompareScenarioId] = useState<string>(
-    scenarios.length > 0 ? scenarios[0].id : ''
-  );
-  const compareScenario = scenarios.find((s) => s.id === compareScenarioId);
-
-  // Generate and Download CSV Export
-  const handleExportCSV = () => {
-    downloadSimulationCSV(state);
+  const handleExportGeoJSON = () => {
+    const content = generateConcentrationGeoJSON(state, optimizationResult?.recommendations ?? []);
+    triggerFileDownload(content, `breezelab_t${state.t.toFixed(0)}s.geojson`, 'application/geo+json');
   };
 
-  // Trigger browser print for formatted report
-  const handlePrintReport = () => {
-    window.print();
+  const handleExportJSON = () => {
+    const payload = {
+      project: 'BreezeLab 2.0',
+      exportedAt: new Date().toISOString(),
+      params: state.params,
+      massBalance: state.massBalance,
+      hotspots,
+      recommendedStations: optimizationResult?.recommendations ?? [],
+      history: state.history,
+    };
+    triggerFileDownload(JSON.stringify(payload, null, 2), `breezelab_report_t${state.t.toFixed(0)}s.json`, 'application/json');
+  };
+
+  const handleExportKML = () => {
+    const content = generateStationsKML(
+      optimizationResult?.recommendations ?? [],
+      state.params.grid.bounds?.label || 'BreezeLab'
+    );
+    triggerFileDownload(content, 'breezelab_stations.kml', 'application/vnd.google-earth.kml+xml');
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Header and Export Actions */}
-      <div className="bg-[#FFFFFF] p-5 rounded-lg border border-[#D8E0DA] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="space-y-4 max-w-6xl mx-auto">
+      <div className="bg-[#111C2C] border border-[#25364C] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3 no-print">
         <div>
-          <h1 className="text-xl font-bold text-[#172521] tracking-tight">
-            Visualization & Report Workstation
-          </h1>
-          <p className="text-xs text-[#52635D] mt-0.5">
-            Temporal charts, comparative scenario metrics, and structured scientific data exports.
+          <h1 className="text-lg font-bold text-[#EAF1F7]">Scientific Reports & Multi-Format Exports</h1>
+          <p className="text-xs text-[#8292A6]">
+            Export live simulation matrices, GeoJSON/KML GIS layers, and printable scientific reports.
           </p>
         </div>
-
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap gap-2">
           <button
-            onClick={handleExportCSV}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-[#EDF1ED] hover:bg-[#D8E0DA] text-[#123B36] rounded-md text-xs font-semibold border border-[#D8E0DA] transition-colors"
+            onClick={() => downloadSimulationCSV(state)}
+            className="px-3 py-1.5 bg-[#182536] border border-[#25364C] hover:border-[#35C8CF] rounded text-xs font-semibold flex items-center gap-1.5"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-[#16877A]" />
-            <span>Export CSV</span>
+            <FileSpreadsheet className="w-3.5 h-3.5 text-[#17B897]" /> CSV
           </button>
-
           <button
-            onClick={handlePrintReport}
-            className="flex items-center gap-1.5 px-4 py-2 bg-[#16877A] hover:bg-[#126F64] text-white rounded-md text-xs font-semibold shadow-xs transition-colors"
+            onClick={handleExportGeoJSON}
+            className="px-3 py-1.5 bg-[#182536] border border-[#25364C] hover:border-[#35C8CF] rounded text-xs font-semibold flex items-center gap-1.5"
           >
-            <Printer className="w-3.5 h-3.5" />
-            <span>Print Report</span>
+            <Globe className="w-3.5 h-3.5 text-[#35C8CF]" /> GeoJSON
+          </button>
+          <button
+            onClick={handleExportKML}
+            className="px-3 py-1.5 bg-[#182536] border border-[#25364C] hover:border-[#35C8CF] rounded text-xs font-semibold flex items-center gap-1.5"
+          >
+            <MapPin className="w-3.5 h-3.5 text-[#F59E35]" /> KML
+          </button>
+          <button
+            onClick={handleExportJSON}
+            className="px-3 py-1.5 bg-[#182536] border border-[#25364C] hover:border-[#35C8CF] rounded text-xs font-semibold flex items-center gap-1.5"
+          >
+            <FileJson className="w-3.5 h-3.5 text-[#F2DF54]" /> JSON
+          </button>
+          <button
+            onClick={() => window.print()}
+            className="px-3.5 py-1.5 bg-[#17B897] text-[#0B1220] rounded text-xs font-semibold flex items-center gap-1.5"
+          >
+            <Printer className="w-3.5 h-3.5" /> Print / PDF
           </button>
         </div>
       </div>
 
-      {/* Main Charts: Integrated Mass & Peak Concentration over Time */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-[#FFFFFF] p-5 rounded-lg border border-[#D8E0DA] shadow-xs space-y-3">
+      {/* Printable Report Summary */}
+      <div className="bg-[#111C2C] border border-[#25364C] rounded-lg p-5 space-y-4 text-xs">
+        <div className="border-b border-[#25364C] pb-3 flex justify-between items-start">
           <div>
-            <h3 className="text-sm font-semibold text-[#172521]">Integrated Mass vs. Time M(t)</h3>
-            <p className="text-xs text-[#52635D]">Area integral ∬ C(x,y,t) dA [µg] reflecting net domain mass accumulation</p>
+            <h2 className="text-base font-bold text-[#EAF1F7]">
+              BreezeLab 2.0 Dispersion & Monitoring Report
+            </h2>
+            <p className="text-[#8292A6]">
+              Domain: {state.params.grid.bounds?.label ?? 'Custom'} ({state.params.grid.bounds?.centerLat.toFixed(4)},{' '}
+              {state.params.grid.bounds?.centerLng.toFixed(4)}) · Generated {new Date().toLocaleString()}
+            </p>
           </div>
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={state.history} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E3E9E4" />
-                <XAxis dataKey="t" tick={{ fontSize: 10 }} stroke="#52635D" label={{ value: 'Time (s)', position: 'insideBottom', offset: -5, fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} stroke="#52635D" unit=" µg" />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#123B36',
-                    borderColor: '#16877A',
-                    color: '#FFFFFF',
-                    borderRadius: '6px',
-                    fontSize: '11px',
-                  }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="totalMass"
-                  name="Integrated Mass (µg)"
-                  stroke="#E9A23B"
-                  strokeWidth={2}
-                  dot={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+          <span className="font-mono text-[#35C8CF]">t = {state.t.toFixed(1)} s</span>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="p-3 bg-[#182536] rounded border border-[#25364C]">
+            <div className="text-[#8292A6]">Peak Concentration</div>
+            <div className="font-mono text-base font-bold text-[#F59E35]">{hotspots.maxConcUgM2.toFixed(2)} µg/m²</div>
+          </div>
+          <div className="p-3 bg-[#182536] rounded border border-[#25364C]">
+            <div className="text-[#8292A6]">Domain Mass</div>
+            <div className="font-mono text-base font-bold text-[#17B897]">
+              {((state.massBalance?.domainMassUg ?? 0) / 1e6).toFixed(3)} g
+            </div>
+          </div>
+          <div className="p-3 bg-[#182536] rounded border border-[#25364C]">
+            <div className="text-[#8292A6]">Wind Speed / Dir</div>
+            <div className="font-mono text-base font-bold">
+              {state.params.wind.speed.toFixed(1)} m/s @ {state.params.wind.directionDeg.toFixed(0)}°
+            </div>
+          </div>
+          <div className="p-3 bg-[#182536] rounded border border-[#25364C]">
+            <div className="text-[#8292A6]">Recommended Stations</div>
+            <div className="font-mono text-base font-bold text-[#35C8CF]">
+              {optimizationResult?.recommendations.length ?? 0}
+            </div>
           </div>
         </div>
 
-        <div className="bg-[#FFFFFF] p-5 rounded-lg border border-[#D8E0DA] shadow-xs space-y-3">
-          <div>
-            <h3 className="text-sm font-semibold text-[#172521]">Peak & Average Concentration vs. Time</h3>
-            <p className="text-xs text-[#52635D]">Maximum single-cell concentration and domain-wide spatial average [µg/m²]</p>
-          </div>
-          <div className="h-64 w-full">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
+          <div className="h-60 bg-[#182536] p-3 rounded border border-[#25364C]">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={state.history} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E3E9E4" />
-                <XAxis dataKey="t" tick={{ fontSize: 10 }} stroke="#52635D" label={{ value: 'Time (s)', position: 'insideBottom', offset: -5, fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} stroke="#52635D" unit=" µg/m²" />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#123B36',
-                    borderColor: '#16877A',
-                    color: '#FFFFFF',
-                    borderRadius: '6px',
-                    fontSize: '11px',
-                  }}
-                />
+              <LineChart data={state.history}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#25364C" />
+                <XAxis dataKey="t" tick={{ fontSize: 10, fill: '#8292A6' }} />
+                <YAxis tick={{ fontSize: 10, fill: '#8292A6' }} />
+                <Tooltip contentStyle={{ backgroundColor: '#111C2C', borderColor: '#35C8CF', fontSize: '11px' }} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Line
-                  type="monotone"
-                  dataKey="maxConc"
-                  name="Peak Conc (µg/m²)"
-                  stroke="#D75A4A"
-                  strokeWidth={2}
-                  dot={false}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="avgConc"
-                  name="Average Conc (µg/m²)"
-                  stroke="#16877A"
-                  strokeWidth={2}
-                  dot={false}
-                />
+                <Line type="monotone" dataKey="maxConc" name="Peak (µg/m²)" stroke="#F59E35" dot={false} />
+                <Line type="monotone" dataKey="avgConc" name="Avg (µg/m²)" stroke="#17B897" dot={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="h-60 bg-[#182536] p-3 rounded border border-[#25364C]">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={state.history}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#25364C" />
+                <XAxis dataKey="t" tick={{ fontSize: 10, fill: '#8292A6' }} />
+                <YAxis tick={{ fontSize: 10, fill: '#8292A6' }} />
+                <Tooltip contentStyle={{ backgroundColor: '#111C2C', borderColor: '#35C8CF', fontSize: '11px' }} />
+                <Line type="monotone" dataKey="totalMass" name="Integrated Mass (µg)" stroke="#35C8CF" dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </div>
-      </div>
-
-      {/* Scenario Comparison Workstation */}
-      <div className="bg-[#FFFFFF] p-5 rounded-lg border border-[#D8E0DA] shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#D8E0DA]">
-          <div className="flex items-center gap-2">
-            <GitCompare className="w-4 h-4 text-[#16877A]" />
-            <h3 className="text-sm font-semibold text-[#172521]">Side-by-Side Scenario Comparison</h3>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-[#52635D]">Compare with:</span>
-            <select
-              value={compareScenarioId}
-              onChange={(e) => setCompareScenarioId(e.target.value)}
-              className="text-xs bg-[#F5F7F4] border border-[#D8E0DA] rounded-md px-2.5 py-1 text-[#172521]"
-            >
-              {scenarios.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {compareScenario ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Active Simulation */}
-            <div className="p-4 bg-[#F5F7F4] border border-[#D8E0DA] rounded-lg space-y-2.5">
-              <span className="text-xs font-bold text-[#123B36] uppercase tracking-wider block">
-                Active Simulation (Current Run)
-              </span>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div>
-                  <span className="text-[#687872] block text-[11px]">Wind Velocity</span>
-                  <span className="font-mono font-medium">
-                    {state.params.wind.speed.toFixed(2)} m/s @ {state.params.wind.directionDeg.toFixed(0)}°
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[#687872] block text-[11px]">Diffusion Coeff D</span>
-                  <span className="font-mono font-medium">{state.params.diffusion.toFixed(2)} m²/s</span>
-                </div>
-                <div>
-                  <span className="text-[#687872] block text-[11px]">Sources</span>
-                  <span className="font-mono font-medium">{state.params.sources.length} emitters</span>
-                </div>
-                <div>
-                  <span className="text-[#687872] block text-[11px]">Grid Cells</span>
-                  <span className="font-mono font-medium">{state.params.grid.nx} × {state.params.grid.ny}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Compared Scenario */}
-            <div className="p-4 bg-[#F5F7F4] border border-[#D8E0DA] rounded-lg space-y-2.5">
-              <span className="text-xs font-bold text-[#16877A] uppercase tracking-wider block">
-                {compareScenario.name}
-              </span>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div>
-                  <span className="text-[#687872] block text-[11px]">Wind Velocity</span>
-                  <span className="font-mono font-medium">
-                    {compareScenario.params.wind.speed.toFixed(2)} m/s @ {compareScenario.params.wind.directionDeg.toFixed(0)}°
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[#687872] block text-[11px]">Diffusion Coeff D</span>
-                  <span className="font-mono font-medium">{compareScenario.params.diffusion.toFixed(2)} m²/s</span>
-                </div>
-                <div>
-                  <span className="text-[#687872] block text-[11px]">Sources</span>
-                  <span className="font-mono font-medium">{compareScenario.params.sources.length} emitters</span>
-                </div>
-                <div>
-                  <span className="text-[#687872] block text-[11px]">Peak Recorded Conc</span>
-                  <span className="font-mono font-medium text-[#D75A4A]">{compareScenario.peakConc.toFixed(1)} µg/m²</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="text-center py-6 text-xs text-[#687872]">
-            Select a saved scenario from your library to compare against the active simulation.
-          </div>
-        )}
       </div>
     </div>
   );

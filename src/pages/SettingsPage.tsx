@@ -1,19 +1,9 @@
-// BreezeLab – Settings & Automated Validation Tests Page
-// Configuration preferences and execution of the 8 mandatory mathematical validation tests.
+// BreezeLab 2.0 – Settings & Automated Mathematical Validation Suite
 
 import React, { useState } from 'react';
 import { runAllTests, type TestResult } from '../mathematics/numericalValidation';
 import { useSimulation } from '../state/simulationStore';
-import {
-  Settings,
-  CheckCircle2,
-  XCircle,
-  Play,
-  RotateCcw,
-  Sliders,
-  ShieldCheck,
-  AlertCircle,
-} from 'lucide-react';
+import { Sliders, ShieldCheck, Play, CheckCircle2, XCircle } from 'lucide-react';
 
 export const SettingsPage: React.FC = () => {
   const { state, updateParams, resetSimulation } = useSimulation();
@@ -25,8 +15,6 @@ export const SettingsPage: React.FC = () => {
     try {
       const results = await runAllTests();
       setTestResults(results);
-    } catch (err) {
-      console.error('Validation test run failed:', err);
     } finally {
       setIsRunningTests(false);
     }
@@ -38,39 +26,31 @@ export const SettingsPage: React.FC = () => {
         ...state.params.grid,
         nx: newNx,
         ny: newNx,
-        width: newNx * state.params.grid.dx,
-        height: newNx * state.params.grid.dy,
+        dx: state.params.grid.width / newNx,
+        dy: state.params.grid.height / newNx,
       },
     });
     resetSimulation();
   };
 
   return (
-    <div className="space-y-8 max-w-5xl mx-auto pb-12">
-      {/* Header */}
-      <div className="bg-[#FFFFFF] p-6 rounded-lg border border-[#D8E0DA] shadow-xs flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-[#172521] tracking-tight">Settings & Validation</h1>
-          <p className="text-xs text-[#52635D] mt-0.5">
-            Simulator numerical parameters, grid discretization, and automated validation tests.
-          </p>
-        </div>
+    <div className="space-y-4 max-w-5xl mx-auto">
+      <div className="bg-[#111C2C] border border-[#25364C] rounded-lg p-4">
+        <h1 className="text-lg font-bold text-[#EAF1F7]">Computational Settings & Validation</h1>
+        <p className="text-xs text-[#8292A6]">
+          Configure grid resolution, removal rate λ, boundary conditions, and run the automated numerical validation suite.
+        </p>
       </div>
 
-      {/* Grid Configuration Card */}
-      <div className="bg-[#FFFFFF] p-6 rounded-lg border border-[#D8E0DA] shadow-xs space-y-4">
-        <div className="flex items-center gap-2 pb-2 border-b border-[#D8E0DA]">
-          <Sliders className="w-4 h-4 text-[#16877A]" />
-          <h2 className="text-base font-bold text-[#172521]">Grid & Computational Settings</h2>
+      <div className="bg-[#111C2C] border border-[#25364C] rounded-lg p-4 space-y-4 text-xs">
+        <div className="font-semibold text-[#35C8CF] flex items-center gap-1.5">
+          <Sliders className="w-4 h-4" /> Numerical Grid & PDE Parameters
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-          <div className="space-y-2">
-            <div className="flex justify-between">
-              <span className="text-[#52635D] font-medium">Grid Resolution (nx × ny)</span>
-              <span className="font-mono font-bold text-[#172521]">
-                {state.params.grid.nx} × {state.params.grid.ny} cells
-              </span>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <div className="flex justify-between mb-1">
+              <span className="text-[#8292A6]">Grid Resolution</span>
+              <span className="font-mono">{state.params.grid.nx} × {state.params.grid.ny}</span>
             </div>
             <input
               type="range"
@@ -79,108 +59,97 @@ export const SettingsPage: React.FC = () => {
               step="10"
               value={state.params.grid.nx}
               onChange={(e) => handleGridResolutionChange(parseInt(e.target.value))}
-              className="w-full accent-[#16877A]"
+              className="w-full accent-[#17B897]"
             />
-            <p className="text-[11px] text-[#687872]">
-              Higher resolutions produce smoother concentration gradients at the cost of additional CPU steps.
-            </p>
           </div>
 
-          <div className="space-y-2">
-            <div className="flex justify-between">
-              <span className="text-[#52635D] font-medium">Animation Speed Multiplier</span>
-              <span className="font-mono font-bold text-[#172521]">
-                {state.params.animationSpeed} steps/frame
-              </span>
+          <div>
+            <div className="flex justify-between mb-1">
+              <span className="text-[#8292A6]">Boundary Condition</span>
+            </div>
+            <select
+              value={state.params.boundaryType ?? 'open'}
+              onChange={(e) =>
+                updateParams({ boundaryType: e.target.value as 'open' | 'zero-gradient' | 'fixed' | 'no-flux' })
+              }
+              className="w-full bg-[#182536] border border-[#25364C] rounded px-2 py-1.5"
+            >
+              <option value="open">Open Inflow/Outflow</option>
+              <option value="zero-gradient">Zero-Gradient (∂C/∂n = 0)</option>
+              <option value="no-flux">Closed No-Flux</option>
+              <option value="fixed">Fixed Concentration (C = 0)</option>
+            </select>
+          </div>
+
+          <div>
+            <div className="flex justify-between mb-1">
+              <span className="text-[#8292A6]">First-Order Removal λ (s⁻¹)</span>
+              <span className="font-mono">{(state.params.decayRate ?? 0).toFixed(4)}</span>
             </div>
             <input
               type="range"
-              min="1"
-              max="5"
-              step="1"
-              value={state.params.animationSpeed}
-              onChange={(e) => updateParams({ animationSpeed: parseInt(e.target.value) })}
-              className="w-full accent-[#16877A]"
+              min="0"
+              max="0.02"
+              step="0.0005"
+              value={state.params.decayRate ?? 0}
+              onChange={(e) => updateParams({ decayRate: parseFloat(e.target.value) })}
+              className="w-full accent-[#35C8CF]"
             />
-            <p className="text-[11px] text-[#687872]">
-              Number of numerical integration steps executed per display redraw.
-            </p>
           </div>
         </div>
       </div>
 
-      {/* Validation Test Suite Section */}
-      <div className="bg-[#FFFFFF] p-6 rounded-lg border border-[#D8E0DA] shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#D8E0DA]">
-          <div className="flex items-center gap-2.5">
-            <ShieldCheck className="w-5 h-5 text-[#16877A]" />
+      {/* Automated Test Suite */}
+      <div className="bg-[#111C2C] border border-[#25364C] rounded-lg p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#25364C]">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-[#17B897]" />
             <div>
-              <h2 className="text-base font-bold text-[#172521]">Automated Mathematical Validation Suite</h2>
-              <p className="text-xs text-[#52635D]">Runs 8 real numerical tests against the live solver engine</p>
+              <h2 className="text-sm font-bold text-[#EAF1F7]">Automated Numerical & Geospatial Validation Suite</h2>
+              <p className="text-[11px] text-[#8292A6]">Executes all 14 core mathematical, projection, and optimization tests.</p>
             </div>
           </div>
-
           <button
             onClick={handleRunValidation}
             disabled={isRunningTests}
-            className="flex items-center gap-2 px-4 py-2 bg-[#16877A] hover:bg-[#126F64] disabled:opacity-50 text-white rounded-md text-xs font-semibold shadow-xs transition-colors shrink-0"
+            className="px-4 py-2 bg-[#17B897] text-[#0B1220] rounded text-xs font-semibold flex items-center gap-1.5"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
-            <span>{isRunningTests ? 'Executing Tests...' : 'Run All 8 Tests'}</span>
+            {isRunningTests ? 'Running...' : 'Run All Tests'}
           </button>
         </div>
 
-        {/* Test Results Display */}
-        {testResults ? (
-          <div className="space-y-3">
-            <div className="flex items-center gap-2 text-xs font-semibold">
-              <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                {testResults.filter((t) => t.passed).length} / {testResults.length} Passed
-              </span>
+        {testResults && (
+          <div className="space-y-2 text-xs">
+            <div className="font-mono text-[#17B897] font-semibold">
+              {testResults.filter((t) => t.passed).length} / {testResults.length} PASSED
             </div>
-
-            <div className="divide-y divide-[#D8E0DA] border border-[#D8E0DA] rounded-lg overflow-hidden text-xs">
+            <div className="divide-y divide-[#25364C] border border-[#25364C] rounded overflow-hidden">
               {testResults.map((t) => (
-                <div key={t.id} className="p-3.5 bg-[#FFFFFF] hover:bg-[#F5F7F4] transition-colors space-y-1">
+                <div key={t.id} className="p-3 bg-[#182536]/60 space-y-1">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 font-semibold text-[#EAF1F7]">
                       {t.passed ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <CheckCircle2 className="w-4 h-4 text-[#17B897]" />
                       ) : (
-                        <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                        <XCircle className="w-4 h-4 text-[#D93434]" />
                       )}
-                      <span className="font-semibold text-[#172521]">{t.id}: {t.name}</span>
+                      <span>{t.id}: {t.name}</span>
                     </div>
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                        t.passed ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                      className={`text-[10px] font-mono px-2 py-0.5 rounded ${
+                        t.passed ? 'bg-[#17B897]/20 text-[#17B897]' : 'bg-[#D93434]/20 text-[#D93434]'
                       }`}
                     >
-                      {t.passed ? 'PASSED' : 'FAILED'}
+                      {t.passed ? 'PASS' : 'FAIL'}
                     </span>
                   </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] pt-1">
-                    <div>
-                      <span className="text-[#687872]">Expected: </span>
-                      <span className="font-mono text-[#52635D]">{t.expected}</span>
-                    </div>
-                    <div>
-                      <span className="text-[#687872]">Actual: </span>
-                      <span className="font-mono text-[#172521]">{t.actual}</span>
-                    </div>
+                  <div className="text-[11px] font-mono text-[#8292A6]">
+                    Expected: {t.expected} · Actual: <span className="text-[#EAF1F7]">{t.actual}</span>
                   </div>
-
-                  {t.details && (
-                    <p className="text-[10px] text-[#687872] italic pt-0.5">{t.details}</p>
-                  )}
                 </div>
               ))}
             </div>
-          </div>
-        ) : (
-          <div className="text-center py-8 text-xs text-[#52635D] border border-dashed border-[#D8E0DA] rounded-lg">
-            <p>Click "Run All 8 Tests" to verify numerical gradient, divergence, curl, advection transport, stability limits, and mass conservation.</p>
           </div>
         )}
       </div>

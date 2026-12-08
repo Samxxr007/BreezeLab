@@ -1,4 +1,4 @@
-name: BreezeLab CI & Mathematical Validation
+name: BreezeLab 2.0 CI & Mathematical Validation
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
     branches: [ main ]
 
 jobs:
-  build-and-validate:
+  frontend-and-math:
     runs-on: ubuntu-latest
 
     steps:
@@ -29,9 +29,9 @@ jobs:
       - name: Build Production Bundle (Vite)
         run: npm run build
 
-      - name: Execute 8-Test Mathematical Validation Suite
+      - name: Execute 14-Test Numerical & Geospatial Validation Suite
         run: |
-          npx tsc src/mathematics/numericalValidation.ts --outDir temp-ci --target es2022 --module commonjs --ignoreConfig
+          npx tsc src/mathematics/numericalValidation.ts --outDir temp-ci --target es2022 --module commonjs --esModuleInterop --ignoreConfig
           echo '{"type":"commonjs"}' > temp-ci/package.json
           node -e '
             const { runAllTests } = require("./temp-ci/mathematics/numericalValidation.js");
@@ -49,6 +49,25 @@ jobs:
                 console.error(`${failed.length} test(s) failed`);
                 process.exit(1);
               }
-              console.log("All 8 mathematical validation tests passed successfully in CI.");
+              console.log(`All ${results.length} mathematical & geospatial validation tests passed.`);
             });
           '
+
+  backend-python-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Run Python Solver Parity Tests
+        working-directory: backend
+        run: python -m pytest -v

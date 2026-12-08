@@ -1,5 +1,4 @@
-// BreezeLab – Saved Scenarios Page
-// Manage saved scenario models: load, duplicate, rename, delete, and inspect configurations.
+// BreezeLab 2.0 – Scenario Library & Side-by-Side Comparison
 
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -8,24 +7,18 @@ import {
   loadSavedScenarios,
   deleteScenario,
   duplicateScenario,
-  saveScenarios,
+  renameScenario,
+  GUIDED_PRESETS,
 } from '../state/persistence';
 import type { SavedScenario } from '../simulation/simulationTypes';
-import {
-  BookmarkCheck,
-  Play,
-  Copy,
-  Trash2,
-  Calendar,
-  Wind,
-  Layers,
-  ArrowRight,
-} from 'lucide-react';
+import { Play, Copy, Trash2, Edit2, GitCompare } from 'lucide-react';
 
 export const ScenariosPage: React.FC = () => {
   const navigate = useNavigate();
-  const { loadScenarioById, resetSimulation } = useSimulation();
+  const { state, loadScenarioById, loadPresetById, resetSimulation } = useSimulation();
   const [scenarios, setScenarios] = useState<SavedScenario[]>(loadSavedScenarios());
+  const [compareId, setCompareId] = useState<string>(scenarios[0]?.id ?? '');
+  const compareTarget = scenarios.find((s) => s.id === compareId);
 
   const handleLoad = (id: string) => {
     loadScenarioById(id);
@@ -33,109 +26,137 @@ export const ScenariosPage: React.FC = () => {
     navigate('/simulation');
   };
 
-  const handleDuplicate = (id: string) => {
-    const updated = duplicateScenario(id);
-    setScenarios(updated);
+  const handlePreset = (id: string) => {
+    loadPresetById(id);
+    navigate('/simulation');
   };
 
+  const handleRename = (id: string, currentName: string) => {
+    const next = window.prompt('Rename scenario:', currentName);
+    if (next && next.trim()) {
+      setScenarios(renameScenario(id, next));
+    }
+  };
+
+  const handleDuplicate = (id: string) => setScenarios(duplicateScenario(id));
+
   const handleDelete = (id: string) => {
-    if (window.confirm('Are you sure you want to delete this saved scenario?')) {
-      const updated = deleteScenario(id);
-      setScenarios(updated);
+    if (window.confirm('Delete this saved scenario?')) {
+      setScenarios(deleteScenario(id));
     }
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Title */}
-      <div className="bg-[#FFFFFF] p-5 rounded-lg border border-[#D8E0DA] shadow-xs flex items-center justify-between">
+    <div className="space-y-4 max-w-6xl mx-auto">
+      {/* Guided Presets */}
+      <div className="bg-[#111C2C] border border-[#25364C] rounded-lg p-4 space-y-3">
         <div>
-          <h1 className="text-xl font-bold text-[#172521] tracking-tight">Saved Scenarios Library</h1>
-          <p className="text-xs text-[#52635D] mt-0.5">
-            Persisted simulation parameters, wind regimes, and source configurations stored in local browser storage.
+          <h1 className="text-lg font-bold text-[#EAF1F7]">Guided Demonstration Scenarios (Hypothetical)</h1>
+          <p className="text-xs text-[#8292A6]">
+            Pre-configured georeferenced scenarios with documented assumed emission rates for immediate exploration.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs px-2.5 py-1 bg-[#E1F2ED] text-[#123B36] font-semibold rounded-md border border-[#B9C8BF]">
-            {scenarios.length} Scenarios Available
-          </span>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          {GUIDED_PRESETS.map((p) => (
+            <div key={p.id} className="bg-[#182536] border border-[#25364C] rounded p-3 flex flex-col justify-between gap-2 text-xs">
+              <div>
+                <div className="font-semibold text-[#EAF1F7]">{p.label}</div>
+                <div className="text-[11px] text-[#35C8CF] mt-0.5">{p.locationName}</div>
+                <p className="text-[11px] text-[#8292A6] mt-1">{p.description}</p>
+              </div>
+              <button
+                onClick={() => handlePreset(p.id)}
+                className="w-full py-1.5 bg-[#17B897]/20 hover:bg-[#17B897]/30 border border-[#17B897]/40 text-[#17B897] rounded font-semibold flex items-center justify-center gap-1"
+              >
+                <Play className="w-3 h-3 fill-current" /> Launch Preset
+              </button>
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* Scenario Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {scenarios.map((scen) => (
-          <div
-            key={scen.id}
-            className="bg-[#FFFFFF] border border-[#D8E0DA] rounded-lg p-4 shadow-xs flex flex-col justify-between hover:border-[#16877A] transition-colors"
+      {/* Side-by-Side Comparison */}
+      <div className="bg-[#111C2C] border border-[#25364C] rounded-lg p-4 space-y-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#25364C]">
+          <div className="font-semibold text-[#EAF1F7] flex items-center gap-1.5">
+            <GitCompare className="w-4 h-4 text-[#35C8CF]" /> Scenario Comparison
+          </div>
+          <select
+            value={compareId}
+            onChange={(e) => setCompareId(e.target.value)}
+            className="bg-[#182536] border border-[#25364C] rounded px-2.5 py-1 text-[#EAF1F7]"
           >
-            <div>
-              <div className="flex items-start justify-between gap-2 mb-2">
-                <h3 className="text-sm font-bold text-[#172521] leading-snug">{scen.name}</h3>
-                <span className="text-[10px] text-[#687872] flex items-center gap-1 shrink-0">
-                  <Calendar className="w-3 h-3" />
-                  {new Date(scen.createdAt).toLocaleDateString()}
-                </span>
-              </div>
+            {scenarios.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </div>
 
-              {/* Parameter Metrics */}
-              <div className="grid grid-cols-2 gap-2 my-3 p-2.5 bg-[#F5F7F4] rounded border border-[#D8E0DA] text-xs">
-                <div>
-                  <span className="text-[#687872] block text-[10px]">Wind Velocity</span>
-                  <span className="font-mono font-medium text-[#172521]">
-                    {scen.params.wind.speed.toFixed(1)} m/s @ {scen.params.wind.directionDeg.toFixed(0)}°
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[#687872] block text-[10px]">Diffusion D</span>
-                  <span className="font-mono font-medium text-[#172521]">
-                    {scen.params.diffusion.toFixed(2)} m²/s
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[#687872] block text-[10px]">Sources</span>
-                  <span className="font-mono font-medium text-[#172521]">
-                    {scen.params.sources.length} active
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[#687872] block text-[10px]">Grid Resolution</span>
-                  <span className="font-mono font-medium text-[#172521]">
-                    {scen.params.grid.nx} × {scen.params.grid.ny}
-                  </span>
-                </div>
+        {compareTarget && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="p-3 bg-[#182536] rounded border border-[#25364C] space-y-1">
+              <div className="font-bold text-[#17B897]">ACTIVE SIMULATION</div>
+              <div className="font-mono">
+                Wind: {state.params.wind.speed.toFixed(1)} m/s @ {state.params.wind.directionDeg.toFixed(0)}°
+              </div>
+              <div className="font-mono">Diffusion D: {state.params.diffusion} m²/s</div>
+              <div className="font-mono">Sources: {state.params.sources.length}</div>
+              <div className="font-mono">
+                Peak: {(state.history[state.history.length - 1]?.maxConc ?? 0).toFixed(2)} µg/m²
               </div>
             </div>
-
-            {/* Actions */}
-            <div className="flex items-center justify-between pt-3 border-t border-[#D8E0DA]">
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => handleDuplicate(scen.id)}
-                  className="p-1.5 text-[#52635D] hover:text-[#172521] hover:bg-[#EDF1ED] rounded transition-colors"
-                  title="Duplicate Scenario"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  onClick={() => handleDelete(scen.id)}
-                  className="p-1.5 text-[#D75A4A] hover:bg-red-50 rounded transition-colors"
-                  title="Delete Scenario"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+            <div className="p-3 bg-[#182536] rounded border border-[#25364C] space-y-1">
+              <div className="font-bold text-[#35C8CF]">{compareTarget.name}</div>
+              <div className="font-mono">
+                Wind: {compareTarget.params.wind.speed.toFixed(1)} m/s @ {compareTarget.params.wind.directionDeg.toFixed(0)}°
               </div>
-
-              <button
-                onClick={() => handleLoad(scen.id)}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-[#16877A] hover:bg-[#126F64] text-white rounded text-xs font-semibold shadow-xs transition-colors"
-              >
-                <Play className="w-3 h-3 fill-current" />
-                <span>Load in Simulator</span>
-              </button>
+              <div className="font-mono">Diffusion D: {compareTarget.params.diffusion} m²/s</div>
+              <div className="font-mono">Sources: {compareTarget.params.sources.length}</div>
+              <div className="font-mono">Recorded Peak: {compareTarget.peakConc.toFixed(2)} µg/m²</div>
             </div>
           </div>
-        ))}
+        )}
+      </div>
+
+      {/* Saved Scenarios Library */}
+      <div className="bg-[#111C2C] border border-[#25364C] rounded-lg p-4 space-y-3">
+        <h2 className="text-sm font-semibold text-[#EAF1F7]">Saved Scenarios ({scenarios.length})</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          {scenarios.map((scen) => (
+            <div key={scen.id} className="bg-[#182536] border border-[#25364C] rounded p-3 flex flex-col justify-between gap-3 text-xs">
+              <div>
+                <div className="font-bold text-[#EAF1F7]">{scen.name}</div>
+                <div className="text-[10px] text-[#8292A6] mt-0.5">
+                  {new Date(scen.createdAt).toLocaleString()}
+                </div>
+                <div className="mt-2 font-mono text-[11px] text-[#8292A6]">
+                  Wind {scen.params.wind.speed.toFixed(1)} m/s · D={scen.params.diffusion} · {scen.params.sources.length} src
+                </div>
+              </div>
+              <div className="flex items-center justify-between pt-2 border-t border-[#25364C]">
+                <div className="flex gap-2">
+                  <button onClick={() => handleRename(scen.id, scen.name)} title="Rename" className="text-[#8292A6] hover:text-[#EAF1F7]">
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button onClick={() => handleDuplicate(scen.id)} title="Duplicate" className="text-[#8292A6] hover:text-[#EAF1F7]">
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                  <button onClick={() => handleDelete(scen.id)} title="Delete" className="text-[#D93434]">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <button
+                  onClick={() => handleLoad(scen.id)}
+                  className="px-2.5 py-1 bg-[#17B897] text-[#0B1220] rounded font-semibold flex items-center gap-1"
+                >
+                  <Play className="w-3 h-3 fill-current" /> Load
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
