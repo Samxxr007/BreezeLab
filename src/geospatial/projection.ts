@@ -122,11 +122,17 @@ export function gridCoordsToLatLng(
 }
 
 /**
- * Compute Haversine / UTM distance in metres between two WGS84 points.
+ * Fast Haversine distance in metres between two WGS84 points (avoids proj4 overhead in hot loops).
  */
 export function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const origin = createGeoOrigin((lat1 + lat2) / 2, (lng1 + lng2) / 2);
-  const a = latLngToUtmMeters(lat1, lng1, origin);
-  const b = latLngToUtmMeters(lat2, lng2, origin);
-  return Math.hypot(b.x - a.x, b.y - a.y);
+  const R = 6371000;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLng / 2) *
+      Math.sin(dLng / 2);
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }

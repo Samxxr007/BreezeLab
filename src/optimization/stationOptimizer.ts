@@ -264,12 +264,20 @@ export function optimizeMonitoringStations(
           config.weights.coverageGap * cand.existingGapScore) /
         wSum;
 
-      // Marginal coverage gain within coverageRadiusM
+      // Marginal coverage gain within coverageRadiusM using fast metric grid coords
+      const radSq = config.coverageRadiusM * config.coverageRadiusM;
       let newlyCovered = 0;
-      for (let i = 0; i < cellLatLngs.length; i += 2) {
-        if (coveredAfter[i]) continue;
-        if (distanceMeters(cand.lat, cand.lng, cellLatLngs[i].lat, cellLatLngs[i].lng) <= config.coverageRadiusM) {
-          newlyCovered += 2;
+      for (let r = 0; r < ny; r += 2) {
+        const dyM = (r - cand.row) * dy;
+        const dySq = dyM * dyM;
+        if (dySq > radSq) continue;
+        for (let c = 0; c < nx; c += 2) {
+          const i = idx(c, r, nx);
+          if (coveredAfter[i]) continue;
+          const dxM = (c - cand.col) * dx;
+          if (dxM * dxM + dySq <= radSq) {
+            newlyCovered += 4;
+          }
         }
       }
       const coverageBonus = (newlyCovered / (nx * ny)) * 0.85;
@@ -286,13 +294,18 @@ export function optimizeMonitoringStations(
     if (!bestCand) break;
 
     roleUsed.add(bestCand.category);
-    for (let i = 0; i < cellLatLngs.length; i++) {
-      if (!coveredAfter[i]) {
-        if (
-          distanceMeters(bestCand.lat, bestCand.lng, cellLatLngs[i].lat, cellLatLngs[i].lng) <=
-          config.coverageRadiusM
-        ) {
-          coveredAfter[i] = 1;
+    const radSqSel = config.coverageRadiusM * config.coverageRadiusM;
+    for (let r = 0; r < ny; r++) {
+      const dyM = (r - bestCand.row) * dy;
+      const dySq = dyM * dyM;
+      if (dySq > radSqSel) continue;
+      for (let c = 0; c < nx; c++) {
+        const i = idx(c, r, nx);
+        if (!coveredAfter[i]) {
+          const dxM = (c - bestCand.col) * dx;
+          if (dxM * dxM + dySq <= radSqSel) {
+            coveredAfter[i] = 1;
+          }
         }
       }
     }

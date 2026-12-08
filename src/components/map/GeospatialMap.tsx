@@ -216,20 +216,36 @@ export const GeospatialMap: React.FC<GeospatialMapProps> = ({
     }
     const normBase = maxConc > 1e-4 ? maxConc : 10.0;
 
-    ctx.clearRect(0, 0, nx, ny);
+    const imgData = ctx.createImageData(nx, ny);
+    const pixels = imgData.data;
+    const STOPS = [
+      [0x16, 0x3b, 0x70],
+      [0x16, 0x77, 0xa7],
+      [0x29, 0xb9, 0xb7],
+      [0xf2, 0xdf, 0x54],
+      [0xf5, 0x9e, 0x35],
+      [0xd9, 0x34, 0x34],
+    ];
+
     for (let r = 0; r < ny; r++) {
-      // Canvas y=0 is top (North = row ny-1)
       const yCanvas = ny - 1 - r;
       for (let c = 0; c < nx; c++) {
         const val = C[idx(c, r, nx)];
         if (val > 1e-4) {
           const norm = Math.min(1, val / normBase);
-          ctx.fillStyle = getInterpolatedColor(norm);
-          ctx.globalAlpha = Math.min(0.95, 0.18 + 0.82 * Math.pow(norm, 0.55));
-          ctx.fillRect(c, yCanvas, 1, 1);
+          const seg = norm * (STOPS.length - 1);
+          const lo = Math.floor(seg);
+          const hi = Math.min(STOPS.length - 1, lo + 1);
+          const f = seg - lo;
+          const pIdx = (yCanvas * nx + c) * 4;
+          pixels[pIdx] = Math.round(STOPS[lo][0] + (STOPS[hi][0] - STOPS[lo][0]) * f);
+          pixels[pIdx + 1] = Math.round(STOPS[lo][1] + (STOPS[hi][1] - STOPS[lo][1]) * f);
+          pixels[pIdx + 2] = Math.round(STOPS[lo][2] + (STOPS[hi][2] - STOPS[lo][2]) * f);
+          pixels[pIdx + 3] = Math.round(Math.min(0.95, 0.2 + 0.8 * Math.pow(norm, 0.55)) * 255);
         }
       }
     }
+    ctx.putImageData(imgData, 0, 0);
 
     const dataUrl = offscreen.toDataURL('image/png');
     const coords: [[number, number], [number, number], [number, number], [number, number]] = [
@@ -373,6 +389,13 @@ export const GeospatialMap: React.FC<GeospatialMapProps> = ({
     }
 
     let rafId = 0;
+    const fastGridLngLat = (col: number, row: number): [number, number] => {
+      const { nx, ny } = state.params.grid;
+      const lng = bounds.west + ((col + 0.5) / nx) * (bounds.east - bounds.west);
+      const lat = bounds.south + ((row + 0.5) / ny) * (bounds.north - bounds.south);
+      return [lng, lat];
+    };
+
     const drawOverlay = () => {
       const parent = mapContainerRef.current;
       if (!parent) return;
@@ -403,8 +426,8 @@ export const GeospatialMap: React.FC<GeospatialMapProps> = ({
             const spd = Math.hypot(ux, uy);
             if (spd < 0.05) continue;
 
-            const ll = gridCoordsToLatLng(c, r, state.params.grid);
-            const p = map.project([ll.lng, ll.lat]);
+            const [lng, lat] = fastGridLngLat(c, r);
+            const p = map.project([lng, lat]);
             const angle = Math.atan2(-uy, ux);
             const len = Math.min(26, 10 + spd * 2.5);
 
@@ -432,8 +455,8 @@ export const GeospatialMap: React.FC<GeospatialMapProps> = ({
           particlesRef.current = advectParticles(particlesRef.current, state.params, 0.6);
         }
         for (const pt of particlesRef.current) {
-          const ll = gridCoordsToLatLng(pt.x, pt.y, state.params.grid);
-          const px = map.project([ll.lng, ll.lat]);
+          const [lng, lat] = fastGridLngLat(pt.x, pt.y);
+          const px = map.project([lng, lat]);
           const alpha = Math.max(0.08, 1 - pt.age / pt.maxAge) * 0.65;
           ctx.beginPath();
           ctx.arc(px.x, px.y, 2.3, 0, Math.PI * 2);
@@ -581,7 +604,7 @@ export const GeospatialMap: React.FC<GeospatialMapProps> = ({
         ctx.stroke();
       }
 
-      if (state.isRunning || showParticles) {
+      if (state.isRunning || state.params.modelMode === 'particles') {
         rafId = requestAnimationFrame(drawOverlay);
       }
     };
