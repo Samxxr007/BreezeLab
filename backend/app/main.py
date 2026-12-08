@@ -85,6 +85,22 @@ class ScenarioCreate(BaseModel):
     params: Dict[str, Any]
 
 
+@app.get("/")
+def root() -> Dict[str, Any]:
+    return {
+        "service": "BreezeLab 2.0 API",
+        "status": "running",
+        "docs": "/docs",
+        "health": "/health",
+        "endpoints": [
+            "/api/v1/monitoring/cpcb",
+            "/api/v1/monitoring/openaq",
+            "/api/v1/simulations/run",
+            "/api/v1/scenarios",
+        ],
+    }
+
+
 @app.get("/health")
 def health() -> Dict[str, Any]:
     return {

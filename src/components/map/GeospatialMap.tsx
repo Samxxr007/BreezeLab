@@ -39,28 +39,19 @@ interface GeospatialMapProps {
   onPlaceComplete?: () => void;
 }
 
-function getMapStyle(basemap: BasemapStyle): maplibregl.StyleSpecification | string {
-  const maptilerKey = (import.meta.env.VITE_MAPTILER_API_KEY as string | undefined)?.trim();
-
-  if (maptilerKey) {
-    if (basemap === 'satellite') {
-      return `https://api.maptiler.com/maps/hybrid/style.json?key=${maptilerKey}`;
-    }
-    if (basemap === 'streets') {
-      return `https://api.maptiler.com/maps/streets-v2/style.json?key=${maptilerKey}`;
-    }
-    return `https://api.maptiler.com/maps/dataviz-dark/style.json?key=${maptilerKey}`;
-  }
-
-  // Zero-config fallback raster style (Carto Dark Matter / OSM)
+function getFallbackMapStyle(basemap: BasemapStyle): maplibregl.StyleSpecification {
   const tileUrl =
     basemap === 'streets'
       ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+      : basemap === 'satellite'
+      ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
       : 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png';
 
   const attribution =
     basemap === 'streets'
       ? '© OpenStreetMap contributors'
+      : basemap === 'satellite'
+      ? '© Esri, Maxar, Earthstar Geographics'
       : '© OpenStreetMap contributors © CARTO';
 
   return {
@@ -81,6 +72,22 @@ function getMapStyle(basemap: BasemapStyle): maplibregl.StyleSpecification | str
       },
     ],
   };
+}
+
+function getMapStyle(basemap: BasemapStyle): maplibregl.StyleSpecification | string {
+  const maptilerKey = (import.meta.env.VITE_MAPTILER_API_KEY as string | undefined)?.trim();
+
+  if (maptilerKey) {
+    if (basemap === 'satellite') {
+      return `https://api.maptiler.com/maps/hybrid/style.json?key=${maptilerKey}`;
+    }
+    if (basemap === 'streets') {
+      return `https://api.maptiler.com/maps/streets-v2/style.json?key=${maptilerKey}`;
+    }
+    return `https://api.maptiler.com/maps/streets-v2-dark/style.json?key=${maptilerKey}`;
+  }
+
+  return getFallbackMapStyle(basemap);
 }
 
 export const GeospatialMap: React.FC<GeospatialMapProps> = ({
@@ -143,8 +150,18 @@ export const GeospatialMap: React.FC<GeospatialMapProps> = ({
     map.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: 'metric' }), 'bottom-left');
     map.addControl(new maplibregl.FullscreenControl(), 'top-right');
 
+    let fallbackApplied = false;
+    map.on('style.load', () => {
+      setMapReady(true);
+    });
     map.on('load', () => {
       setMapReady(true);
+    });
+    map.on('error', () => {
+      if (!fallbackApplied) {
+        fallbackApplied = true;
+        map.setStyle(getFallbackMapStyle(basemap));
+      }
     });
 
     mapRef.current = map;
