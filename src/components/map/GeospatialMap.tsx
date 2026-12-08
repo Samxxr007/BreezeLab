@@ -41,18 +41,23 @@ interface GeospatialMapProps {
 
 function getFallbackMapStyle(basemap: BasemapStyle): maplibregl.StyleSpecification {
   const tileUrl =
-    basemap === 'streets'
-      ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-      : basemap === 'satellite'
+    basemap === 'satellite'
       ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-      : 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png';
+      : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
   const attribution =
-    basemap === 'streets'
-      ? '© OpenStreetMap contributors'
-      : basemap === 'satellite'
+    basemap === 'satellite'
       ? '© Esri, Maxar, Earthstar Geographics'
-      : '© OpenStreetMap contributors © CARTO';
+      : '© OpenStreetMap contributors';
+
+  const paint: Record<string, number> =
+    basemap === 'dark'
+      ? {
+          'raster-brightness-max': 0.42,
+          'raster-contrast': 0.35,
+          'raster-saturation': -0.75,
+        }
+      : {};
 
   return {
     version: 8,
@@ -69,6 +74,7 @@ function getFallbackMapStyle(basemap: BasemapStyle): maplibregl.StyleSpecificati
         id: 'base-raster-layer',
         type: 'raster',
         source: 'base-raster',
+        paint,
       },
     ],
   };
@@ -157,8 +163,9 @@ export const GeospatialMap: React.FC<GeospatialMapProps> = ({
     map.on('load', () => {
       setMapReady(true);
     });
-    map.on('error', () => {
-      if (!fallbackApplied) {
+    map.on('error', (ev) => {
+      const status = (ev?.error as { status?: number } | undefined)?.status;
+      if (!fallbackApplied && (status === 401 || status === 403 || !map.isStyleLoaded())) {
         fallbackApplied = true;
         map.setStyle(getFallbackMapStyle(basemap));
       }
