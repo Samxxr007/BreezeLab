@@ -1,9 +1,10 @@
 // BreezeLab 2.0 – Router Configuration
 
-import React from 'react';
+import React, { useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { SimulationProvider } from './state/simulationStore';
 import { AppLayout } from './components/layout/AppLayout';
+import { BreezePreloader } from './components/shared/BreezePreloader';
 import { OverviewPage } from './pages/OverviewPage';
 import { SimulationPage } from './pages/SimulationPage';
 import { SourcesPage } from './pages/SourcesPage';
@@ -17,8 +18,11 @@ import { MathematicsPage } from './pages/MathematicsPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 export function App() {
+  const [showPreloader, setShowPreloader] = useState(true);
+
   return (
     <SimulationProvider>
+      {showPreloader && <BreezePreloader onComplete={() => setShowPreloader(false)} />}
       <BrowserRouter>
         <Routes>
           <Route element={<AppLayout />}>
