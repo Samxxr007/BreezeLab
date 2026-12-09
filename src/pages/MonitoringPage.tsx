@@ -2,7 +2,9 @@
 // Integrates live CPCB (data.gov.in 3b01bcb8-0b14-4abf-b6f2-c1bfd384ba69), OpenAQ v3,
 // user CSV station imports, and multi-criteria maximum-coverage placement optimization.
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import { useSimulation } from '../state/simulationStore';
 import { GeospatialMap } from '../components/map/GeospatialMap';
 import { fetchCpcbStations, fetchOpenAqStations, parseStationCsv } from '../services/monitoringApi';
@@ -26,6 +28,26 @@ export const MonitoringPage: React.FC = () => {
   const [cityFilter, setCityFilter] = useState('Chennai');
   const [fetchMsg, setFetchMsg] = useState('');
   const [loadingExt, setLoadingExt] = useState(false);
+  const recGridRef = useRef<HTMLDivElement | null>(null);
+
+  useGSAP(
+    () => {
+      if (!optimizationResult) return;
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.from('.station-rec-card', {
+          y: 10,
+          opacity: 0,
+          duration: 0.28,
+          stagger: 0.045,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+        });
+      });
+      return () => mm.revert();
+    },
+    { scope: recGridRef, dependencies: [optimizationResult] }
+  );
 
   const bounds = state.params.grid.bounds;
 
@@ -260,12 +282,12 @@ export const MonitoringPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div ref={recGridRef} className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {optimizationResult.recommendations.map((st) => (
                   <button
                     key={st.id}
                     onClick={() => setSelectedStation(st)}
-                    className={`text-left p-3 rounded border transition-colors text-sm space-y-1 ${
+                    className={`station-rec-card text-left p-3 rounded border transition-colors text-sm space-y-1 ${
                       selectedStation?.id === st.id
                         ? 'bg-[#F1F7FD] border-[#00658C]'
                         : 'bg-[#F1F7FD]/60 border-[#C9DAEB] hover:border-[#00658C]'

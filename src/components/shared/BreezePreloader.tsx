@@ -1,6 +1,6 @@
-// BreezeLab 2.0 – Breeze & Pure Air GSAP Preloader
-// Uses @gsap/react (useGSAP), gsap.timeline(), and gsap.matchMedia() for
-// compositor-friendly airflow animation with full prefers-reduced-motion support.
+// BreezeLab 2.0 – Full-Page Breeze & Pure Air GSAP Preloader
+// Covers the entire viewport (100dvh × 100vw) with edge-to-edge laminar airflow
+// streamlines, drifting pure-air parcels, calibration readout, and a curtain-lift reveal.
 
 import React, { useRef, useState } from 'react';
 import gsap from 'gsap';
@@ -12,6 +12,17 @@ interface BreezePreloaderProps {
   onComplete: () => void;
 }
 
+const AIR_PARCELS = [
+  { cx: 140, cy: 210, r: 4, color: '#00ABE4' },
+  { cx: 340, cy: 360, r: 3, color: '#29B9B7' },
+  { cx: 520, cy: 170, r: 3.5, color: '#00658C' },
+  { cx: 740, cy: 620, r: 4.5, color: '#00ABE4' },
+  { cx: 920, cy: 280, r: 3, color: '#29B9B7' },
+  { cx: 1120, cy: 520, r: 4, color: '#00658C' },
+  { cx: 1280, cy: 330, r: 3.5, color: '#00ABE4' },
+  { cx: 260, cy: 710, r: 3, color: '#29B9B7' },
+];
+
 export const BreezePreloader: React.FC<BreezePreloaderProps> = ({ onComplete }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const progressValueRef = useRef<HTMLSpanElement | null>(null);
@@ -22,10 +33,8 @@ export const BreezePreloader: React.FC<BreezePreloaderProps> = ({ onComplete }) 
       const mm = gsap.matchMedia();
 
       const finish = () => {
-        if (!dismissed) {
-          setDismissed(true);
-          onComplete();
-        }
+        setDismissed(true);
+        onComplete();
       };
 
       mm.add('(prefers-reduced-motion: reduce)', () => {
@@ -33,7 +42,7 @@ export const BreezePreloader: React.FC<BreezePreloaderProps> = ({ onComplete }) 
         gsap.set('.breeze-bar-fill', { scaleX: 1 });
         gsap.to(containerRef.current, {
           opacity: 0,
-          duration: 0.35,
+          duration: 0.3,
           delay: 0.25,
           ease: 'power1.out',
           onComplete: finish,
@@ -41,12 +50,12 @@ export const BreezePreloader: React.FC<BreezePreloaderProps> = ({ onComplete }) 
       });
 
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        const paths = gsap.utils.toArray<SVGPathElement>('.breeze-stream');
+        const paths = gsap.utils.toArray<SVGPathElement>('.breeze-stream-full');
         paths.forEach((p) => {
           const len = p.getTotalLength();
           gsap.set(p, {
-            strokeDasharray: `${len * 0.42} ${len}`,
-            strokeDashoffset: len * 0.6,
+            strokeDasharray: `${len * 0.45} ${len}`,
+            strokeDashoffset: len * 0.75,
             opacity: 0,
           });
         });
@@ -55,36 +64,36 @@ export const BreezePreloader: React.FC<BreezePreloaderProps> = ({ onComplete }) 
         const tl = gsap.timeline({ onComplete: finish });
 
         tl.to(
-          '.breeze-stream',
+          '.breeze-stream-full',
           {
             strokeDashoffset: (_i, target: SVGPathElement) => -target.getTotalLength() * 0.55,
-            opacity: 0.9,
-            duration: 1.05,
-            stagger: 0.11,
+            opacity: 0.85,
+            duration: 1.45,
+            stagger: 0.09,
             ease: 'power2.out',
           },
           0
         )
           .fromTo(
-            '.breeze-parcel',
-            { x: -32, opacity: 0, scale: 0.6 },
+            '.breeze-parcel-full',
+            { x: -120, opacity: 0, scale: 0.5 },
             {
-              x: 56,
-              opacity: 0.85,
+              x: 160,
+              opacity: 0.75,
               scale: 1,
-              duration: 0.95,
-              stagger: 0.09,
+              duration: 1.4,
+              stagger: { each: 0.07, from: 'random' },
               ease: 'sine.inOut',
             },
-            0.1
+            0.05
           )
           .from(
-            '.breeze-brand',
+            '.breeze-hero-lockup',
             {
-              y: 10,
+              y: 18,
               opacity: 0,
-              duration: 0.5,
-              ease: 'power2.out',
+              duration: 0.55,
+              ease: 'power3.out',
             },
             0.08
           )
@@ -92,7 +101,7 @@ export const BreezePreloader: React.FC<BreezePreloaderProps> = ({ onComplete }) 
             '.breeze-bar-fill',
             {
               scaleX: 1,
-              duration: 1.05,
+              duration: 1.35,
               ease: 'power2.inOut',
             },
             0.15
@@ -101,7 +110,7 @@ export const BreezePreloader: React.FC<BreezePreloaderProps> = ({ onComplete }) 
             counter,
             {
               val: 100,
-              duration: 1.05,
+              duration: 1.35,
               ease: 'power2.inOut',
               onUpdate: () => {
                 if (progressValueRef.current) {
@@ -112,14 +121,23 @@ export const BreezePreloader: React.FC<BreezePreloaderProps> = ({ onComplete }) 
             0.15
           )
           .to(
+            '.breeze-hero-lockup',
+            {
+              y: -14,
+              opacity: 0,
+              duration: 0.28,
+              ease: 'power2.in',
+            },
+            '+=0.1'
+          )
+          .to(
             containerRef.current,
             {
-              opacity: 0,
-              y: -10,
-              duration: 0.35,
-              ease: 'power2.inOut',
+              yPercent: -100,
+              duration: 0.55,
+              ease: 'power3.inOut',
             },
-            '+=0.12'
+            '-=0.12'
           );
       });
 
@@ -132,7 +150,7 @@ export const BreezePreloader: React.FC<BreezePreloaderProps> = ({ onComplete }) 
     if (dismissed) return;
     gsap.to(containerRef.current, {
       opacity: 0,
-      duration: 0.2,
+      duration: 0.22,
       ease: 'power1.out',
       onComplete: () => {
         setDismissed(true);
@@ -149,90 +167,112 @@ export const BreezePreloader: React.FC<BreezePreloaderProps> = ({ onComplete }) 
       role="status"
       aria-live="polite"
       aria-label="Loading BreezeLab 2.0"
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#E9F1FA] text-[#17324D] px-6 select-none"
+      className="fixed inset-0 z-50 h-dvh w-screen overflow-hidden bg-[#E9F1FA] text-[#17324D] flex items-center justify-center select-none"
     >
-      <div className="w-full max-w-sm flex flex-col items-center gap-6">
-        {/* Airflow Streamlines SVG */}
-        <div className="relative w-64 h-28 flex items-center justify-center">
-          <svg
-            viewBox="0 0 260 110"
-            className="w-full h-full overflow-visible"
-            aria-hidden="true"
-          >
-            <defs>
-              <linearGradient id="breezeGradMain" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#00ABE4" stopOpacity="0.15" />
-                <stop offset="50%" stopColor="#00ABE4" stopOpacity="0.95" />
-                <stop offset="100%" stopColor="#00658C" stopOpacity="0.2" />
-              </linearGradient>
-              <linearGradient id="breezeGradSoft" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#00658C" stopOpacity="0.1" />
-                <stop offset="55%" stopColor="#29B9B7" stopOpacity="0.8" />
-                <stop offset="100%" stopColor="#00ABE4" stopOpacity="0.15" />
-              </linearGradient>
-            </defs>
+      {/* Full-Viewport Atmospheric Wind Streamlines */}
+      <svg
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="xMidYMid slice"
+        className="absolute inset-0 w-full h-full pointer-events-none"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="fullAirCyan" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#00ABE4" stopOpacity="0.05" />
+            <stop offset="45%" stopColor="#00ABE4" stopOpacity="0.65" />
+            <stop offset="100%" stopColor="#00658C" stopOpacity="0.08" />
+          </linearGradient>
+          <linearGradient id="fullAirTeal" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#29B9B7" stopOpacity="0.04" />
+            <stop offset="50%" stopColor="#29B9B7" stopOpacity="0.55" />
+            <stop offset="100%" stopColor="#00ABE4" stopOpacity="0.05" />
+          </linearGradient>
+        </defs>
 
-            {/* Upper laminar breeze curve */}
-            <path
-              className="breeze-stream"
-              d="M 10 34 C 70 10, 125 56, 195 26 C 220 16, 240 20, 252 28"
-              fill="none"
-              stroke="url(#breezeGradSoft)"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-            />
-            {/* Primary central airflow curl */}
-            <path
-              className="breeze-stream"
-              d="M 4 58 C 78 58, 118 28, 178 48 C 216 60, 238 42, 256 44"
-              fill="none"
-              stroke="url(#breezeGradMain)"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-            />
-            {/* Lower pure-air streamline */}
-            <path
-              className="breeze-stream"
-              d="M 18 82 C 86 96, 148 64, 212 80 C 232 85, 245 78, 254 74"
-              fill="none"
-              stroke="url(#breezeGradSoft)"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-            />
+        <path
+          className="breeze-stream-full"
+          d="M -80 180 C 260 90, 560 280, 920 150 C 1180 60, 1340 160, 1520 120"
+          fill="none"
+          stroke="url(#fullAirTeal)"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        <path
+          className="breeze-stream-full"
+          d="M -100 320 C 240 370, 540 190, 880 310 C 1160 400, 1320 250, 1540 290"
+          fill="none"
+          stroke="url(#fullAirCyan)"
+          strokeWidth="4.5"
+          strokeLinecap="round"
+        />
+        <path
+          className="breeze-stream-full"
+          d="M -60 460 C 310 410, 610 560, 960 430 C 1200 340, 1360 470, 1520 440"
+          fill="none"
+          stroke="url(#fullAirCyan)"
+          strokeWidth="5.5"
+          strokeLinecap="round"
+        />
+        <path
+          className="breeze-stream-full"
+          d="M -90 610 C 270 680, 590 520, 940 640 C 1220 730, 1360 590, 1540 620"
+          fill="none"
+          stroke="url(#fullAirTeal)"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+        />
+        <path
+          className="breeze-stream-full"
+          d="M -60 760 C 320 710, 660 830, 1020 730 C 1250 670, 1390 770, 1520 740"
+          fill="none"
+          stroke="url(#fullAirCyan)"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
 
-            {/* Pure air parcel indicators */}
-            <circle className="breeze-parcel" cx="72" cy="36" r="3" fill="#00ABE4" />
-            <circle className="breeze-parcel" cx="128" cy="54" r="2.5" fill="#29B9B7" />
-            <circle className="breeze-parcel" cx="164" cy="74" r="2" fill="#00658C" />
-          </svg>
+        {AIR_PARCELS.map((p, idx) => (
+          <circle
+            key={idx}
+            className="breeze-parcel-full"
+            cx={p.cx}
+            cy={p.cy}
+            r={p.r}
+            fill={p.color}
+            opacity="0.65"
+          />
+        ))}
+      </svg>
+
+      {/* Centered Scientific Lockup */}
+      <div className="breeze-hero-lockup relative z-10 w-full max-w-md px-6 text-center space-y-5">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFFFFF]/80 border border-[#C9DAEB] text-[11px] font-mono text-[#00658C]">
+          <span className="w-2 h-2 rounded-full bg-[#00ABE4]" />
+          ATMOSPHERIC DISPERSION WORKSTATION
         </div>
 
-        {/* Brand & Calibration Bar */}
-        <div className="breeze-brand w-full space-y-3 text-center">
-          <div>
-            <div className="text-xl font-bold tracking-tight text-[#17324D]">
-              BreezeLab <span className="text-[#00658C] font-mono text-base">2.0</span>
-            </div>
-            <p className="text-xs text-[#516984] mt-0.5">
-              Calibrating advection–diffusion atmospheric field…
-            </p>
-          </div>
+        <div>
+          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-[#17324D]">
+            BreezeLab <span className="text-[#00658C] font-mono text-2xl sm:text-3xl">2.0</span>
+          </h1>
+          <p className="text-sm text-[#516984] mt-2">
+            Model the flow. Understand the impact. Monitor smarter.
+          </p>
+        </div>
 
-          <div className="space-y-1.5">
-            <div className="h-1.5 w-full rounded-full bg-[#C9DAEB] overflow-hidden">
-              <div className="breeze-bar-fill h-full w-full origin-left scale-x-0 rounded-full bg-[#00658C]" />
-            </div>
-            <div className="flex items-center justify-between text-[11px] font-mono text-[#516984]">
-              <span>PURE AIR MODEL</span>
-              <span ref={progressValueRef}>0%</span>
-            </div>
+        <div className="bg-[#FFFFFF]/85 backdrop-blur-xs border border-[#C9DAEB] rounded-lg p-4 space-y-2">
+          <div className="h-1.5 w-full rounded-full bg-[#C9DAEB] overflow-hidden">
+            <div className="breeze-bar-fill h-full w-full origin-left scale-x-0 rounded-full bg-[#00658C]" />
+          </div>
+          <div className="flex items-center justify-between text-[11px] font-mono text-[#516984]">
+            <span>PURE AIR · PDE FIELD INIT</span>
+            <span ref={progressValueRef}>0%</span>
           </div>
         </div>
 
         <button
           type="button"
           onClick={handleSkip}
-          className="px-3 py-1 rounded text-xs font-medium text-[#516984] hover:text-[#17324D] hover:bg-[#FFFFFF]/70 border border-transparent hover:border-[#C9DAEB]"
+          className="px-4 py-1.5 rounded text-xs font-semibold text-[#516984] hover:text-[#17324D] bg-[#FFFFFF]/60 hover:bg-[#FFFFFF] border border-[#C9DAEB]"
         >
           Skip intro
         </button>

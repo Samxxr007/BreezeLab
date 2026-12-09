@@ -1,7 +1,9 @@
 // BreezeLab 2.0 – Command Overview Dashboard
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import { useSimulation } from '../state/simulationStore';
 import { GeospatialMap } from '../components/map/GeospatialMap';
 import { loadSavedScenarios } from '../state/persistence';
@@ -12,9 +14,28 @@ export const OverviewPage: React.FC = () => {
   const { state, optimizationResult, loadScenarioById } = useSimulation();
   const scenarios = loadSavedScenarios();
   const latest = state.history[state.history.length - 1] || { maxConc: 0, totalMass: 0, avgConc: 0 };
+  const pageRef = useRef<HTMLDivElement | null>(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.from('.kpi-card', {
+          y: 12,
+          opacity: 0,
+          duration: 0.32,
+          stagger: 0.04,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+        });
+      });
+      return () => mm.revert();
+    },
+    { scope: pageRef }
+  );
 
   return (
-    <div className="space-y-4 w-full min-w-0">
+    <div ref={pageRef} className="space-y-4 w-full min-w-0">
       {/* Top Action Bar */}
       <div className="bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -43,7 +64,7 @@ export const OverviewPage: React.FC = () => {
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3">
-        <div className="bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-3">
+        <div className="kpi-card bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-3">
           <div className="text-[11px] uppercase text-[#516984] flex justify-between">
             <span>Domain Area</span>
             <Map className="w-3.5 h-3.5 text-[#00658C]" />
@@ -52,7 +73,7 @@ export const OverviewPage: React.FC = () => {
             {((state.params.grid.width * state.params.grid.height) / 1e6).toFixed(2)} km²
           </div>
         </div>
-        <div className="bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-3">
+        <div className="kpi-card bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-3">
           <div className="text-[11px] uppercase text-[#516984] flex justify-between">
             <span>Wind Speed</span>
             <Wind className="w-3.5 h-3.5 text-[#00658C]" />
@@ -61,7 +82,7 @@ export const OverviewPage: React.FC = () => {
             {state.params.wind.speed.toFixed(1)} m/s
           </div>
         </div>
-        <div className="bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-3">
+        <div className="kpi-card bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-3">
           <div className="text-[11px] uppercase text-[#516984] flex justify-between">
             <span>Active Sources</span>
             <Factory className="w-3.5 h-3.5 text-[#A45217]" />
@@ -70,7 +91,7 @@ export const OverviewPage: React.FC = () => {
             {state.params.sources.filter(s => s.enabled !== false).length}
           </div>
         </div>
-        <div className="bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-3">
+        <div className="kpi-card bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-3">
           <div className="text-[11px] uppercase text-[#516984] flex justify-between">
             <span>Peak Modelled</span>
             <Activity className="w-3.5 h-3.5 text-[#B42332]" />
@@ -79,7 +100,7 @@ export const OverviewPage: React.FC = () => {
             {latest.maxConc.toFixed(1)} <span className="text-[11px] text-[#516984]">µg/m²</span>
           </div>
         </div>
-        <div className="bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-3">
+        <div className="kpi-card bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-3">
           <div className="text-[11px] uppercase text-[#516984] flex justify-between">
             <span>Proposed Stations</span>
             <Radio className="w-3.5 h-3.5 text-[#00658C]" />
@@ -88,7 +109,7 @@ export const OverviewPage: React.FC = () => {
             {optimizationResult?.recommendations.length ?? 0}
           </div>
         </div>
-        <div className="bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-3">
+        <div className="kpi-card bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-3">
           <div className="text-[11px] uppercase text-[#516984] flex justify-between">
             <span>Sim Clock</span>
             <Binary className="w-3.5 h-3.5 text-[#00658C]" />
