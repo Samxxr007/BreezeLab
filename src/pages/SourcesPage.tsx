@@ -1,6 +1,7 @@
 // BreezeLab 2.0 – Emission Source Inventory (Point, Line, Area)
 
 import React, { useState } from 'react';
+import { GeospatialMap } from '../components/map/GeospatialMap';
 import { useSimulation } from '../state/simulationStore';
 import type { PollutantType, SourceKind } from '../simulation/simulationTypes';
 import { triggerFileDownload } from '../simulation/exportUtils';
@@ -122,6 +123,15 @@ export const SourcesPage: React.FC = () => {
         </div>
       </div>
 
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="bg-white border border-[#C9DAEB] rounded-lg p-4 space-y-3 min-w-0"><h2 className="font-semibold">Source locations</h2><GeospatialMap heightClass="h-[290px]" showHeatmap={false} showParticles={false} showWindVectors={false} showExistingStations={false} showRecommendedStations={false} showReceptors={false}/></div>
+        <div className="bg-white border border-[#C9DAEB] rounded-lg p-4 space-y-3">
+          <h2 className="font-semibold">Configured emission rates</h2>
+          <p className="text-xs text-[#516984]">Active source rates, including assumptions; not measured emissions.</p>
+          {state.params.sources.filter(s=>s.enabled!==false).length === 0 && <p className="text-sm text-[#516984]">No active sources.</p>}
+          {state.params.sources.filter(s=>s.enabled!==false).map(s=><div key={s.id} className="space-y-1"><div className="flex items-center justify-between gap-2 text-sm"><span className="truncate">{s.label}</span><span className="font-mono shrink-0">{s.rate.toLocaleString()} µg/s</span></div><div className="h-2 rounded bg-[#E9F1FA]"><div className="h-full rounded bg-[#00ABE4]" style={{width:`${100*Math.max(0,s.rate)/Math.max(1,...state.params.sources.filter(s=>s.enabled!==false).map(s=>s.rate))}%`}}/></div></div>)}
+        </div>
+      </section>
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* Add Source Form */}
         <form

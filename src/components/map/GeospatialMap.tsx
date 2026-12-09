@@ -762,7 +762,7 @@ export const GeospatialMap: React.FC<GeospatialMapProps> = ({
       </div>
 
       {/* Concentration Color Scale Legend */}
-      <div className="absolute bottom-10 right-3 bg-[#FFFFFF]/92 border border-[#C9DAEB] rounded p-2.5 text-[10px] text-[#17324D] pointer-events-none w-48">
+      {showHeatmap && <div className="absolute bottom-10 right-3 bg-[#FFFFFF]/92 border border-[#C9DAEB] rounded p-2.5 text-[10px] text-[#17324D] pointer-events-none w-48">
         <div className="flex justify-between font-mono mb-1">
           <span className="text-[#516984]">MODELLED CONC.</span>
           <span className="text-[#00658C]">µg/m²</span>
@@ -784,7 +784,7 @@ export const GeospatialMap: React.FC<GeospatialMapProps> = ({
             3D height = concentration magnitude, not plume altitude.
           </div>
         )}
-      </div>
+      </div>}
 
       {/* Map Legend Key */}
       <div className="absolute bottom-20 left-3 hidden lg:flex bg-[#FFFFFF]/90 border border-[#C9DAEB] rounded px-2.5 py-1.5 text-[10px] text-[#17324D] pointer-events-none flex-wrap gap-3">

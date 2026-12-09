@@ -1,6 +1,7 @@
 // BreezeLab 2.0 – Scenario Library & Side-by-Side Comparison
 
 import React, { useState } from 'react';
+import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, Legend } from 'recharts';
 import { useNavigate } from 'react-router-dom';
 import { useSimulation } from '../state/simulationStore';
 import {
@@ -19,6 +20,7 @@ export const ScenariosPage: React.FC = () => {
   const [scenarios, setScenarios] = useState<SavedScenario[]>(loadSavedScenarios());
   const [compareId, setCompareId] = useState<string>(scenarios[0]?.id ?? '');
   const compareTarget = scenarios.find((s) => s.id === compareId);
+  const comparisonData = [...new Set([...state.history.map(p=>p.t), ...(compareTarget?.snapshot??[]).map(p=>p.t)])].sort((a,b)=>a-b).map(t=>({t,active:state.history.find(p=>p.t===t)?.maxConc,saved:compareTarget?.snapshot.find(p=>p.t===t)?.maxConc}));
 
   const handleLoad = (id: string) => {
     loadScenarioById(id);
@@ -94,6 +96,8 @@ export const ScenariosPage: React.FC = () => {
           </select>
         </div>
 
+        {!compareTarget && <p className="text-[#516984]">Save a simulation in the Geospatial Lab to compare its recorded results here.</p>}
+        {compareTarget && <div className="h-64 min-w-0"><ResponsiveContainer width="100%" height="100%"><LineChart data={comparisonData}><XAxis dataKey="t" type="number" domain={['dataMin','dataMax']} tick={{fontSize:11}}/><YAxis tick={{fontSize:11}}/><Tooltip/><Legend/><Line dataKey="active" name="Active peak (µg/m²)" stroke="#00658C" connectNulls dot={false}/><Line dataKey="saved" name="Saved peak (µg/m²)" stroke="#A45217" connectNulls dot={false}/></LineChart></ResponsiveContainer></div>}
         {compareTarget && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="p-3 bg-[#F1F7FD] rounded border border-[#C9DAEB] space-y-1">

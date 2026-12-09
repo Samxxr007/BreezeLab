@@ -1,6 +1,8 @@
 // BreezeLab 2.0 – Pollution Hotspot & Sensitive Receptor Intelligence
 
 import React, { useState } from 'react';
+import { GeospatialMap } from '../components/map/GeospatialMap';
+import { Link } from 'react-router-dom';
 import { useSimulation } from '../state/simulationStore';
 import { analyzeHotspots, evaluateReceptors } from '../analysis/hotspotReceptor';
 import { Flame, ShieldAlert, MapPin } from 'lucide-react';
@@ -71,6 +73,17 @@ export const HotspotPage: React.FC = () => {
         </div>
       </div>
 
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="bg-white border border-[#C9DAEB] rounded-lg p-4 space-y-3 min-w-0">
+          <h2 className="font-semibold">Current concentration map</h2>
+          <GeospatialMap heightClass="h-[340px]" showParticles={false} showWindVectors={false}/>
+        </div>
+        <div className="bg-white border border-[#C9DAEB] rounded-lg p-4 space-y-3">
+          <h2 className="font-semibold">Highest threshold exceedances</h2>
+          <p className="text-xs text-[#516984]">Highest modelled cells at the selected time, ranked by concentration.</p>
+          {summary.hotspotCells.length ? summary.hotspotCells.slice(0,6).map((cell,i)=><div key={`${cell.col}-${cell.row}`} className="flex justify-between gap-2 p-2 border-b border-[#C9DAEB] text-sm"><div><span className="font-medium">#{i+1} Cell ({cell.col}, {cell.row})</span><p className="text-xs text-[#516984]">{cell.lat.toFixed(5)}, {cell.lng.toFixed(5)}</p></div><span className="font-mono font-semibold text-[#A45217]">{cell.conc.toFixed(2)} µg/m²</span></div>) : <div className="bg-[#F1F7FD] rounded p-4 text-sm text-[#516984]">No cells exceed the configured threshold. <Link className="text-[#00658C] underline" to="/simulation">Run a simulation</Link> or adjust the threshold above.</div>}
+        </div>
+      </section>
       {/* Sensitive Receptors Table */}
       <div className="bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-4 space-y-3">
         <h2 className="text-sm font-semibold text-[#17324D] flex items-center gap-2">

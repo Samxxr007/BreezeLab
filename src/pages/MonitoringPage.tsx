@@ -243,6 +243,7 @@ export const MonitoringPage: React.FC = () => {
             <GeospatialMap heightClass="h-[clamp(420px,55vh,720px)]" showExistingStations={true} showRecommendedStations={true} />
           </div>
 
+          {optimizationResult && <section className="bg-white border border-[#C9DAEB] rounded-lg p-4 space-y-3"><h2 className="font-semibold">Modelled monitoring coverage</h2>{[['Existing network',optimizationResult.coverageBeforePct],['With recommendations',optimizationResult.coverageAfterPct]].map(([label,value])=><div key={label} className="space-y-1"><div className="flex justify-between text-sm"><span>{label}</span><span className="font-mono">{value}%</span></div><div className="h-3 rounded bg-[#E9F1FA]"><div className="h-full rounded bg-[#00ABE4]" style={{width:`${Math.max(0,Math.min(100,Number(value)))}%`}}/></div></div>)}<p className="text-xs text-[#516984]">Coverage uses the configured radius and numerical optimization, not a verified regulatory monitoring radius.</p></section>}
           {optimizationResult ? (
             <div className="bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#C9DAEB]">

@@ -1,6 +1,7 @@
 // BreezeLab 2.0 – Settings & Automated Mathematical Validation Suite
 
 import React, { useState } from 'react';
+import { checkStability } from '../simulation/solver';
 import { runAllTests, type TestResult } from '../mathematics/numericalValidation';
 import { useSimulation } from '../state/simulationStore';
 import { Sliders, ShieldCheck, Play, CheckCircle2, XCircle } from 'lucide-react';
@@ -99,6 +100,7 @@ export const SettingsPage: React.FC = () => {
         </div>
       </div>
 
+      <section className="bg-white border border-[#C9DAEB] rounded-lg p-4 space-y-3"><h2 className="font-semibold">Current system configuration</h2><div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{[['Grid',`${state.params.grid.nx} × ${state.params.grid.ny}`],['Cell size',`${state.params.grid.dx.toFixed(1)} × ${state.params.grid.dy.toFixed(1)} m`],['Time step',`${state.params.dt} s`],['Stability',checkStability(state.params).stable?'Stable':'Auto-substepping']].map(([label,value])=><div key={label} className="p-3 rounded border border-[#C9DAEB] bg-[#F1F7FD]"><p className="text-xs text-[#516984]">{label}</p><p className="font-medium">{value}</p></div>)}</div><p className="text-xs text-[#516984]">Map and external weather or monitoring connections are independent of the local numerical solver.</p></section>
       {/* Automated Test Suite */}
       <div className="bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#C9DAEB]">
@@ -119,6 +121,7 @@ export const SettingsPage: React.FC = () => {
           </button>
         </div>
 
+        {!testResults && <p className="text-sm text-[#516984]">No validation results in this session. Run the tests to inspect numerical, geographic and optimization checks.</p>}
         {testResults && (
           <div className="space-y-2 text-sm">
             <div className="font-mono text-[#00658C] font-semibold">

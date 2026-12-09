@@ -59,6 +59,24 @@ export const AtmosphericPage: React.FC = () => {
         </div>
       </div>
 
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="bg-white border border-[#C9DAEB] rounded-lg p-4 flex flex-wrap items-center gap-6">
+          <svg viewBox="0 0 180 180" className="w-40 shrink-0" role="img" aria-label="Wind direction compass">
+            <circle cx="90" cy="90" r="65" fill="#E9F1FA" stroke="#C9DAEB"/>
+            {[[90,16,'N'],[164,94,'E'],[90,172,'S'],[16,94,'W']].map(([x,y,label])=><text key={label} x={x} y={y} textAnchor="middle" fill="#516984" fontSize="11">{label}</text>)}
+            <g transform={`rotate(${state.params.wind.directionDeg+180} 90 90)`}>
+              <path d="M90 137V42 M80 54L90 36L100 54" stroke="#00658C" strokeWidth="5" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
+            </g><circle cx="90" cy="90" r="4" fill="#00ABE4"/>
+          </svg>
+          <div className="space-y-2"><h2 className="font-semibold">Wind direction</h2><p className="text-2xl font-bold text-[#00658C]">{state.params.wind.speed.toFixed(1)} m/s</p><p className="text-sm">From {state.params.wind.directionDeg.toFixed(0)}° · towards {((state.params.wind.directionDeg+180)%360).toFixed(0)}°</p><p className="text-xs text-[#516984]">Arrow shows where the wind blows.</p></div>
+        </div>
+        <div className="bg-white border border-[#C9DAEB] rounded-lg p-4 space-y-3">
+          <h2 className="font-semibold">Atmospheric snapshot</h2>
+          <div className="grid grid-cols-2 gap-3">
+            {[[ 'Temperature',w?.temperatureC,'°C'],['Humidity',w?.humidityPct,'%'],['Pressure',w?.pressureHpa,'hPa'],['Precipitation',w?.precipitationMm,'mm']].map(([label,value,unit])=><div key={String(label)} className="bg-[#F1F7FD] p-3 rounded border border-[#C9DAEB]"><p className="text-xs text-[#516984]">{label}</p><p className="text-lg font-semibold">{typeof value==='number' ? `${value.toFixed(1)} ${unit}` : 'Unavailable'}</p></div>)}
+          </div><p className="text-xs text-[#516984]">Fetch weather to populate available model estimates. Manual settings do not invent readings.</p>
+        </div>
+      </section>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
         {/* Current Active Weather */}
         <div className="bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-4 space-y-2 text-sm">

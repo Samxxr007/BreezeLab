@@ -3,6 +3,7 @@
 // velocity/concentration fields, including regional sub-domain integration.
 
 import React, { useState } from 'react';
+import { FieldPreview } from '../components/analysis/FieldPreview';
 import { useSimulation } from '../state/simulationStore';
 import { computeGradient, getGradientAt } from '../mathematics/gradient';
 import { computeDivergence } from '../mathematics/divergence';
@@ -14,7 +15,7 @@ import { idx } from '../simulation/grid';
 import { Binary, Compass, RotateCcw, Sigma, Crosshair } from 'lucide-react';
 
 export const VectorAnalysisPage: React.FC = () => {
-  const { state, updateParams } = useSimulation();
+  const { state, updateParams, setSelectedPoint } = useSimulation();
   const [activeTab, setActiveTab] = useState<'gradient' | 'divergence' | 'curl' | 'integration'>('gradient');
 
   // Regional integration box (col/row bounds)
@@ -107,6 +108,19 @@ export const VectorAnalysisPage: React.FC = () => {
         ))}
       </div>
 
+      <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="lg:col-span-2 bg-white border border-[#C9DAEB] rounded-lg p-4 space-y-3">
+          <h2 className="font-semibold">Computed {activeTab === 'gradient' ? 'gradient magnitude' : activeTab === 'integration' ? 'concentration' : activeTab} field</h2>
+          <FieldPreview nx={nx} ny={ny} values={activeTab === 'gradient' ? gradientField.magnitude : activeTab === 'divergence' ? divergenceField.values : activeTab === 'curl' ? curlField.values : state.C} unit={activeTab === 'gradient' ? 'µg/m³' : activeTab === 'integration' ? 'µg/m²' : 's⁻¹'} signed={activeTab === 'curl' || activeTab === 'divergence'} vectors={activeTab === 'gradient' ? {x:gradientField.gx,y:gradientField.gy} : undefined} selected={{col:inspectCol,row:inspectRow}} onSelect={setSelectedPoint}/>
+        </div>
+        <div className="bg-white border border-[#C9DAEB] rounded-lg p-4 space-y-3 text-sm">
+          <h2 className="font-semibold">Cell inspector</h2>
+          <p className="text-[#516984]">Click any cell in the field to inspect its actual computed values.</p>
+          <dl className="space-y-3">
+            {[['Cell',`(${inspectCol}, ${inspectRow})`],['Concentration',`${state.C[idx(inspectCol,inspectRow,nx)].toFixed(4)} µg/m²`],['Divergence',`${divergenceField.values[idx(inspectCol,inspectRow,nx)].toExponential(3)} s⁻¹`],['Curl',`${curlField.values[idx(inspectCol,inspectRow,nx)].toExponential(3)} s⁻¹`]].map(([label,value])=><div key={label} className="border-b border-[#C9DAEB] pb-2"><dt className="text-xs text-[#516984]">{label}</dt><dd className="font-mono font-medium">{value}</dd></div>)}
+          </dl>
+        </div>
+      </section>
       {activeTab === 'gradient' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
           <div className="xl:col-span-7 bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-5 space-y-3 text-sm">
