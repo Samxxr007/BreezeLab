@@ -59,7 +59,7 @@ export function saveScenario(
     id: 'scen_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
     name: name.trim() || `Scenario ${scenarios.length + 1}`,
     createdAt: new Date().toISOString(),
-    params: JSON.parse(JSON.stringify(params)),
+    params: structuredClone(params),
     snapshot: history.slice(-60),
     peakConc,
     totalMass,
