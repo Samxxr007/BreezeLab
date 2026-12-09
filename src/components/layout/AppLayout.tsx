@@ -7,7 +7,7 @@ export const AppLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-[#F3F5F7] text-[#182B35] antialiased">
+    <div className="flex h-dvh w-full overflow-hidden bg-[#E9F1FA] text-[#17324D] antialiased">
       <Sidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
       {mobileOpen && (
         <div

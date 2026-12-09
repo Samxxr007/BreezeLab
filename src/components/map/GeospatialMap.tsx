@@ -728,10 +728,10 @@ export const GeospatialMap: React.FC<GeospatialMapProps> = ({
     fixedMaxScale ?? Math.max(10, ...state.history.slice(-1).map((h) => h.maxConc));
 
   return (
-    <div className={`relative w-full ${heightClass} bg-[#F3F5F7] rounded-lg border border-[#E5ECEE] overflow-hidden`}>
+    <div className={`relative w-full ${heightClass} bg-[#E9F1FA] rounded-lg border border-[#DCEBFA] overflow-hidden`}>
       <div ref={mapContainerRef} className="absolute inset-0 w-full h-full" />
-      {mapError && <div role="status" className="absolute top-20 left-3 right-12 bg-white/95 border border-[#D4DDE1] rounded p-2 text-xs text-[#8A610B] pointer-events-none">Some map tiles are unavailable. Check your internet connection or switch basemap. Model overlays remain available.</div>}
-      {!mapReady && <div role="status" className="absolute inset-0 flex items-center justify-center pointer-events-none text-sm text-[#526570]">Loading geographic map…</div>}
+      {mapError && <div role="status" className="absolute top-20 left-3 right-12 bg-white/95 border border-[#C9DAEB] rounded p-2 text-xs text-[#8A610B] pointer-events-none">Some map tiles are unavailable. Check your internet connection or switch basemap. Model overlays remain available.</div>}
+      {!mapReady && <div role="status" className="absolute inset-0 flex items-center justify-center pointer-events-none text-sm text-[#516984]">Loading geographic map…</div>}
       <canvas
         ref={overlayCanvasRef}
         className="absolute inset-0 pointer-events-none w-full h-full"
@@ -739,8 +739,8 @@ export const GeospatialMap: React.FC<GeospatialMapProps> = ({
 
       {/* Coordinate & Concentration HUD */}
       {hoverInfo && (
-        <div className="absolute top-12 left-3 bg-[#FFFFFF]/90 border border-[#D4DDE1] rounded px-3 py-1.5 text-[11px] font-mono text-[#182B35] pointer-events-none flex items-center gap-3">
-          <span className="flex items-center gap-1 text-[#235E86]">
+        <div className="absolute top-12 left-3 bg-[#FFFFFF]/90 border border-[#C9DAEB] rounded px-3 py-1.5 text-[11px] font-mono text-[#17324D] pointer-events-none flex items-center gap-3">
+          <span className="flex items-center gap-1 text-[#00658C]">
             <Crosshair className="w-3.5 h-3.5" />
             {hoverInfo.lat.toFixed(5)}, {hoverInfo.lng.toFixed(5)}
           </span>
@@ -753,8 +753,8 @@ export const GeospatialMap: React.FC<GeospatialMapProps> = ({
       )}
 
       {/* Mode Badge */}
-      <div className="absolute top-3 left-3 bg-[#FFFFFF]/90 border border-[#D4DDE1] rounded px-3 py-1 text-[10px] font-mono text-[#526570] pointer-events-none flex items-center gap-2">
-        <Compass className="w-3 h-3 text-[#276B58]" />
+      <div className="absolute top-3 left-3 bg-[#FFFFFF]/90 border border-[#C9DAEB] rounded px-3 py-1 text-[10px] font-mono text-[#516984] pointer-events-none flex items-center gap-2">
+        <Compass className="w-3 h-3 text-[#00658C]" />
         <span>
           UTM Zone {state.params.grid.origin?.utmZone ?? 44}
           {state.params.grid.origin?.hemisphere ?? 'N'} · Δx={state.params.grid.dx.toFixed(1)}m · t={state.t.toFixed(1)}s
@@ -762,10 +762,10 @@ export const GeospatialMap: React.FC<GeospatialMapProps> = ({
       </div>
 
       {/* Concentration Color Scale Legend */}
-      <div className="absolute bottom-10 right-3 bg-[#FFFFFF]/92 border border-[#D4DDE1] rounded p-2.5 text-[10px] text-[#182B35] pointer-events-none w-48">
+      <div className="absolute bottom-10 right-3 bg-[#FFFFFF]/92 border border-[#C9DAEB] rounded p-2.5 text-[10px] text-[#17324D] pointer-events-none w-48">
         <div className="flex justify-between font-mono mb-1">
-          <span className="text-[#526570]">MODELLED CONC.</span>
-          <span className="text-[#235E86]">µg/m²</span>
+          <span className="text-[#516984]">MODELLED CONC.</span>
+          <span className="text-[#00658C]">µg/m²</span>
         </div>
         <div
           className="h-2.5 w-full rounded"
@@ -774,31 +774,31 @@ export const GeospatialMap: React.FC<GeospatialMapProps> = ({
               'linear-gradient(to right, #163B70 0%, #1677A7 20%, #29B9B7 40%, #F2DF54 60%, #F59E35 80%, #D93434 100%)',
           }}
         />
-        <div className="flex justify-between font-mono text-[9px] text-[#526570] mt-1">
+        <div className="flex justify-between font-mono text-[9px] text-[#516984] mt-1">
           <span>0</span>
           <span>{(maxDisp * 0.5).toFixed(0)}</span>
           <span>{maxDisp.toFixed(0)}</span>
         </div>
         {show3dSurface && (
-          <div className="mt-1.5 pt-1 border-t border-[#D4DDE1] text-[9px] text-[#8A610B]">
+          <div className="mt-1.5 pt-1 border-t border-[#C9DAEB] text-[9px] text-[#8A610B]">
             3D height = concentration magnitude, not plume altitude.
           </div>
         )}
       </div>
 
       {/* Map Legend Key */}
-      <div className="absolute bottom-20 left-3 hidden lg:flex bg-[#FFFFFF]/90 border border-[#D4DDE1] rounded px-2.5 py-1.5 text-[10px] text-[#182B35] pointer-events-none flex-wrap gap-3">
+      <div className="absolute bottom-20 left-3 hidden lg:flex bg-[#FFFFFF]/90 border border-[#C9DAEB] rounded px-2.5 py-1.5 text-[10px] text-[#17324D] pointer-events-none flex-wrap gap-3">
         <span className="flex items-center gap-1">
           <span className="w-2.5 h-2.5 rounded-full bg-white border border-[#B42332] inline-block" /> Source
         </span>
         <span className="flex items-center gap-1">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#276B58] border border-white inline-block" /> Proposed Stn
+          <span className="w-2.5 h-2.5 rounded-full bg-[#00ABE4] border border-white inline-block" /> Proposed Stn
         </span>
         <span className="flex items-center gap-1">
           <span className="w-2.5 h-2.5 bg-[#8A610B] inline-block" /> Receptor
         </span>
         <span className="flex items-center gap-1">
-          <span className="text-[#526570]">▲</span> Existing Stn
+          <span className="text-[#516984]">▲</span> Existing Stn
         </span>
       </div>
     </div>

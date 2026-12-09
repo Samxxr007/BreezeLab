@@ -45,21 +45,21 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onCloseMobile?: () => voi
         mobileOpen ? 'fixed inset-y-0 left-0 z-50 flex' : 'hidden md:flex'
       } ${
         collapsed && !mobileOpen ? 'w-[72px]' : 'w-56'
-      } shrink-0 bg-[#FFFFFF] text-[#182B35] flex-col justify-between border-r border-[#D4DDE1] transition-all duration-200 select-none`}
+      } shrink-0 bg-[#FFFFFF] text-[#17324D] flex-col justify-between border-r border-[#C9DAEB] transition-all duration-200 select-none`}
     >
       <div className="flex flex-col min-h-0 overflow-y-auto">
         {/* Brand Header */}
-        <div className="px-3 py-4 border-b border-[#D4DDE1] flex items-center justify-between gap-2">
+        <div className="px-3 py-4 border-b border-[#C9DAEB] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded bg-[#276B58]/20 border border-[#276B58]/50 flex items-center justify-center shrink-0">
-              <Wind className="w-4 h-4 text-[#235E86]" />
+            <div className="w-8 h-8 rounded bg-[#00ABE4]/15 border border-[#00ABE4]/40 flex items-center justify-center shrink-0">
+              <Wind className="w-4 h-4 text-[#00658C]" />
             </div>
             {(!collapsed || mobileOpen) && (
               <div className="min-w-0">
                 <h1 className="font-bold text-sm tracking-tight truncate">
-                  BreezeLab <span className="text-[#235E86] font-mono text-xs">2.0</span>
+                  BreezeLab <span className="text-[#00658C] font-mono text-xs">2.0</span>
                 </h1>
-                <p className="text-[10px] text-[#526570] tracking-wider uppercase truncate">
+                <p className="text-[10px] text-[#516984] tracking-wider uppercase truncate">
                   Geospatial Lab
                 </p>
               </div>
@@ -67,7 +67,7 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onCloseMobile?: () => voi
           </div>
           <button
             onClick={() => setCollapsed(!collapsed)}
-            className="hidden md:flex p-1 rounded hover:bg-[#F0F4F5] text-[#526570] hover:text-[#182B35]"
+            className="hidden md:flex p-1 rounded hover:bg-[#F1F7FD] text-[#516984] hover:text-[#17324D]"
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
             {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -79,7 +79,7 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onCloseMobile?: () => voi
           {['COMMAND', 'MODELLING', 'INTELLIGENCE', 'REPORTS', 'SYSTEM'].map((group) => (
             <div key={group}>
               {(!collapsed || mobileOpen) && (
-                <p className="px-2.5 mb-1 text-[11px] font-bold tracking-[0.16em] text-[#526570]">
+                <p className="px-2.5 mb-1 text-[11px] font-bold tracking-[0.16em] text-[#516984]">
                   {group}
                 </p>
               )}
@@ -96,8 +96,8 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onCloseMobile?: () => voi
                       className={({ isActive }) =>
                         `flex items-center gap-2.5 px-2.5 py-2 rounded text-sm font-medium transition-colors ${
                           isActive
-                            ? 'bg-[#276B58]/20 text-[#235E86] border border-[#276B58]/40'
-                            : 'text-[#526570] hover:bg-[#F0F4F5] hover:text-[#182B35] border border-transparent'
+                            ? 'bg-[#00ABE4]/15 text-[#00658C] border border-[#00ABE4]/35'
+                            : 'text-[#516984] hover:bg-[#F1F7FD] hover:text-[#17324D] border border-transparent'
                         }`
                       }
                     >
@@ -113,9 +113,9 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onCloseMobile?: () => voi
       </div>
 
       {(!collapsed || mobileOpen) && (
-        <div className="p-3 border-t border-[#D4DDE1] bg-[#F3F5F7]/50">
-          <div className="text-[10px] text-[#526570] leading-relaxed">
-            <div className="font-semibold text-[#182B35]">UBA0611 · Vector Calculus</div>
+        <div className="p-3 border-t border-[#C9DAEB] bg-[#E9F1FA]/50">
+          <div className="text-[10px] text-[#516984] leading-relaxed">
+            <div className="font-semibold text-[#17324D]">UBA0611 · Vector Calculus</div>
             <div>Advection–Diffusion PDE & Station Optimization</div>
           </div>
         </div>

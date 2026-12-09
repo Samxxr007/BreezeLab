@@ -99,25 +99,25 @@ export const SourcesPage: React.FC = () => {
 
   return (
     <div className="space-y-4 w-full min-w-0">
-      <div className="bg-[#FFFFFF] border border-[#D4DDE1] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[#182B35] flex items-center gap-2">
+          <h1 className="text-xl font-semibold text-[#17324D] flex items-center gap-2">
             <Factory className="w-5 h-5 text-[#A45217]" /> Emission Source Inventory
           </h1>
-          <p className="text-sm text-[#526570]">
+          <p className="text-sm text-[#516984]">
             Configure Point (chimneys), Line (highways), and Area (industrial zones) emitters. Rates are user-configured or hypothetical assumptions.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <label className="px-3 py-1.5 bg-[#F0F4F5] border border-[#D4DDE1] rounded text-sm cursor-pointer flex items-center gap-1.5 text-[#182B35]">
-            <Upload className="w-3.5 h-3.5 text-[#235E86]" /> Import GeoJSON
+          <label className="px-3 py-1.5 bg-[#F1F7FD] border border-[#C9DAEB] rounded text-sm cursor-pointer flex items-center gap-1.5 text-[#17324D]">
+            <Upload className="w-3.5 h-3.5 text-[#00658C]" /> Import GeoJSON
             <input type="file" accept=".geojson,.json" onChange={handleImportJson} className="hidden" />
           </label>
           <button
             onClick={handleExportGeoJSON}
-            className="px-3 py-1.5 bg-[#F0F4F5] border border-[#D4DDE1] rounded text-sm flex items-center gap-1.5 text-[#182B35]"
+            className="px-3 py-1.5 bg-[#F1F7FD] border border-[#C9DAEB] rounded text-sm flex items-center gap-1.5 text-[#17324D]"
           >
-            <Download className="w-3.5 h-3.5 text-[#276B58]" /> Export GeoJSON
+            <Download className="w-3.5 h-3.5 text-[#00658C]" /> Export GeoJSON
           </button>
         </div>
       </div>
@@ -126,24 +126,24 @@ export const SourcesPage: React.FC = () => {
         {/* Add Source Form */}
         <form
           onSubmit={handleAdd}
-          className="xl:col-span-4 bg-[#FFFFFF] border border-[#D4DDE1] rounded-lg p-4 space-y-3 text-sm"
+          className="xl:col-span-4 bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-4 space-y-3 text-sm"
         >
-          <h2 className="text-sm font-semibold text-[#182B35]">Add New Emission Source</h2>
+          <h2 className="text-sm font-semibold text-[#17324D]">Add New Emission Source</h2>
           <div>
-            <label className="text-[#526570] block mb-1">Source Name</label>
+            <label className="text-[#516984] block mb-1">Source Name</label>
             <input
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              className="w-full bg-[#F0F4F5] border border-[#D4DDE1] rounded px-2.5 py-1.5 text-[#182B35]"
+              className="w-full bg-[#F1F7FD] border border-[#C9DAEB] rounded px-2.5 py-1.5 text-[#17324D]"
             />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-[#526570] block mb-1">Source Geometry</label>
+              <label className="text-[#516984] block mb-1">Source Geometry</label>
               <select
                 value={kind}
                 onChange={(e) => setKind(e.target.value as SourceKind)}
-                className="w-full bg-[#F0F4F5] border border-[#D4DDE1] rounded px-2 py-1.5"
+                className="w-full bg-[#F1F7FD] border border-[#C9DAEB] rounded px-2 py-1.5"
               >
                 <option value="point">Point (Stack)</option>
                 <option value="line">Line (Highway)</option>
@@ -151,11 +151,11 @@ export const SourcesPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="text-[#526570] block mb-1">Pollutant</label>
+              <label className="text-[#516984] block mb-1">Pollutant</label>
               <select
                 value={pollutant}
                 onChange={(e) => setPollutant(e.target.value as PollutantType)}
-                className="w-full bg-[#F0F4F5] border border-[#D4DDE1] rounded px-2 py-1.5"
+                className="w-full bg-[#F1F7FD] border border-[#C9DAEB] rounded px-2 py-1.5"
               >
                 <option value="PM2.5">PM2.5</option>
                 <option value="PM10">PM10</option>
@@ -169,84 +169,84 @@ export const SourcesPage: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-[#526570] block mb-1">Latitude</label>
+              <label className="text-[#516984] block mb-1">Latitude</label>
               <input
                 type="number"
                 step="0.0001"
                 value={lat}
                 onChange={(e) => setLat(parseFloat(e.target.value))}
-                className="w-full bg-[#F0F4F5] border border-[#D4DDE1] rounded px-2 py-1.5 font-mono"
+                className="w-full bg-[#F1F7FD] border border-[#C9DAEB] rounded px-2 py-1.5 font-mono"
               />
             </div>
             <div>
-              <label className="text-[#526570] block mb-1">Longitude</label>
+              <label className="text-[#516984] block mb-1">Longitude</label>
               <input
                 type="number"
                 step="0.0001"
                 value={lng}
                 onChange={(e) => setLng(parseFloat(e.target.value))}
-                className="w-full bg-[#F0F4F5] border border-[#D4DDE1] rounded px-2 py-1.5 font-mono"
+                className="w-full bg-[#F1F7FD] border border-[#C9DAEB] rounded px-2 py-1.5 font-mono"
               />
             </div>
           </div>
 
           {kind === 'line' ? (
             <div>
-              <label className="text-[#526570] block mb-1">
+              <label className="text-[#516984] block mb-1">
                 Traffic Volume (vehicles/hr) → Est. {Math.round(trafficVol * 55).toLocaleString()} µg/s
               </label>
               <input
                 type="number"
                 value={trafficVol}
                 onChange={(e) => setTrafficVol(parseFloat(e.target.value) || 0)}
-                className="w-full bg-[#F0F4F5] border border-[#D4DDE1] rounded px-2 py-1.5 font-mono"
+                className="w-full bg-[#F1F7FD] border border-[#C9DAEB] rounded px-2 py-1.5 font-mono"
               />
-              <p className="text-[11px] text-[#526570] mt-1">
+              <p className="text-[11px] text-[#516984] mt-1">
                 Estimated via assumed composite fleet factor (55 µg/s per veh/hr).
               </p>
             </div>
           ) : (
             <div>
-              <label className="text-[#526570] block mb-1">Emission Rate (µg/s)</label>
+              <label className="text-[#516984] block mb-1">Emission Rate (µg/s)</label>
               <input
                 type="number"
                 value={rate}
                 onChange={(e) => setRate(parseFloat(e.target.value) || 0)}
-                className="w-full bg-[#F0F4F5] border border-[#D4DDE1] rounded px-2 py-1.5 font-mono"
+                className="w-full bg-[#F1F7FD] border border-[#C9DAEB] rounded px-2 py-1.5 font-mono"
               />
             </div>
           )}
 
           {kind === 'point' && (
             <div>
-              <label className="text-[#526570] block mb-1">
+              <label className="text-[#516984] block mb-1">
                 Stack Height (m) <span className="text-[11px]">(used in Gaussian Plume mode)</span>
               </label>
               <input
                 type="number"
                 value={stackHeightM}
                 onChange={(e) => setStackHeightM(parseFloat(e.target.value) || 0)}
-                className="w-full bg-[#F0F4F5] border border-[#D4DDE1] rounded px-2 py-1.5 font-mono"
+                className="w-full bg-[#F1F7FD] border border-[#C9DAEB] rounded px-2 py-1.5 font-mono"
               />
             </div>
           )}
 
           <button
             type="submit"
-            className="w-full py-2 bg-[#276B58] text-[#FFFFFF] font-semibold rounded flex items-center justify-center gap-1.5"
+            className="w-full py-2 bg-[#00ABE4] text-[#102F49] font-semibold rounded flex items-center justify-center gap-1.5"
           >
             <Plus className="w-4 h-4" /> Add Source to Domain
           </button>
         </form>
 
         {/* Source Table */}
-        <div className="xl:col-span-8 bg-[#FFFFFF] border border-[#D4DDE1] rounded-lg p-4">
-          <h2 className="text-sm font-semibold text-[#182B35] mb-3">
+        <div className="xl:col-span-8 bg-[#FFFFFF] border border-[#C9DAEB] rounded-lg p-4">
+          <h2 className="text-sm font-semibold text-[#17324D] mb-3">
             Configured Sources ({state.params.sources.length})
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#D4DDE1] text-[#526570]">
+              <thead className="border-b border-[#C9DAEB] text-[#516984]">
                 <tr>
                   <th className="py-2 pr-3">Name</th>
                   <th className="py-2 pr-3">Type</th>
@@ -256,12 +256,12 @@ export const SourcesPage: React.FC = () => {
                   <th className="py-2 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#D4DDE1]">
-                {state.params.sources.length === 0 && <tr><td colSpan={6} className="py-5 text-[#526570]">No sources configured. Add an emission source using the form.</td></tr>}
+              <tbody className="divide-y divide-[#C9DAEB]">
+                {state.params.sources.length === 0 && <tr><td colSpan={6} className="py-5 text-[#516984]">No sources configured. Add an emission source using the form.</td></tr>}
                 {state.params.sources.map((src) => (
-                  <tr key={src.id} className="hover:bg-[#F0F4F5]/60">
-                    <td className="py-2.5 pr-3 font-medium text-[#182B35]">{src.label}</td>
-                    <td className="py-2.5 pr-3 uppercase font-mono text-[#235E86]">{src.kind ?? 'point'}</td>
+                  <tr key={src.id} className="hover:bg-[#F1F7FD]/60">
+                    <td className="py-2.5 pr-3 font-medium text-[#17324D]">{src.label}</td>
+                    <td className="py-2.5 pr-3 uppercase font-mono text-[#00658C]">{src.kind ?? 'point'}</td>
                     <td className="py-2.5 pr-3">{src.pollutant ?? 'PM2.5'}</td>
                     <td className="py-2.5 pr-3 font-mono">
                       <input
@@ -269,18 +269,18 @@ export const SourcesPage: React.FC = () => {
                         value={src.rate}
                         min="0"
                         onChange={(e) => updateSource(src.id, { rate: Math.max(0, parseFloat(e.target.value) || 0) })}
-                        className="w-24 bg-[#F0F4F5] border border-[#D4DDE1] rounded px-1.5 py-0.5"
+                        className="w-24 bg-[#F1F7FD] border border-[#C9DAEB] rounded px-1.5 py-0.5"
                       />
                     </td>
                     <td className="py-2.5 pr-3">
-                      <span className="px-1.5 py-0.5 rounded bg-[#F0F4F5] text-[11px] text-[#526570]">
+                      <span className="px-1.5 py-0.5 rounded bg-[#F1F7FD] text-[11px] text-[#516984]">
                         {src.dataOrigin ?? 'assumed'}
                       </span>
                     </td>
                     <td className="py-2.5 text-right space-x-2">
                       <button
                         onClick={() => updateSource(src.id, { enabled: src.enabled === false })}
-                        className={src.enabled === false ? 'text-[#526570]' : 'text-[#276B58]'}
+                        className={src.enabled === false ? 'text-[#516984]' : 'text-[#00658C]'}
                         title={src.enabled === false ? "Enable source" : "Disable source"}
                         aria-label={src.enabled === false ? "Enable source" : "Disable source"}
                       >
