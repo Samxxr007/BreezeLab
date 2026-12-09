@@ -35,6 +35,9 @@ import {
 export interface TimelineFrame {
   t: number;
   C: Float64Array;
+  step: number;
+  history: TimeSeriesPoint[];
+  massBalance?: MassBalanceStats;
 }
 
 interface SimulationContextType {
@@ -112,7 +115,7 @@ type SimulationAction =
       outflowUg: number;
       decayedUg: number;
     }
-  | { type: 'SEEK'; C: Float64Array; t: number }
+  | { type: 'SEEK'; frame: TimelineFrame }
   | { type: 'UPDATE_PARAMS'; updates: Partial<SimulationParams> }
   | { type: 'SET_SELECTED_POINT'; pt: GridPoint | null }
   | { type: 'LOAD_PARAMS'; params: SimulationParams }
@@ -174,13 +177,14 @@ function simulationReducer(state: SimulationState, action: SimulationAction): Si
       };
     }
     case 'SEEK':
-      return { ...state, C: action.C, t: action.t, isRunning: false };
+      return { ...state, C: new Float64Array(action.frame.C), t: action.frame.t, step: action.frame.step, history: action.frame.history, massBalance: action.frame.massBalance, isComplete: action.frame.t >= state.params.duration, isRunning: false };
     case 'UPDATE_PARAMS': {
       const newParams = { ...state.params, ...action.updates };
       const stab = checkStability(newParams);
       const gridChanged =
         newParams.grid.nx !== state.params.grid.nx || newParams.grid.ny !== state.params.grid.ny;
-      const C = gridChanged ? createGrid(newParams.grid.nx, newParams.grid.ny) : state.C;
+      if (gridChanged) return simulationReducer(state, { type: 'LOAD_PARAMS', params: newParams });
+      const C = state.C;
       return {
         ...state,
         C,
@@ -198,6 +202,7 @@ function simulationReducer(state: SimulationState, action: SimulationAction): Si
         t: 0,
         step: 0,
         params: action.params,
+        selectedPoint: { col: Math.floor(nx / 2), row: Math.floor(ny / 2) },
         isRunning: false,
         isComplete: false,
         history: [{ t: 0, totalMass: 0, avgConc: 0, maxConc: 0, selectedConc: 0 }],
@@ -340,10 +345,7 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         decayedUg: totalDecayed,
       });
 
-      setTimelineFrames((prev) => {
-        const nextFrames = [...prev, { t, C: new Float64Array(currentC) }];
-        return nextFrames.length > 60 ? nextFrames.slice(-60) : nextFrames;
-      });
+
     } catch (err: unknown) {
       dispatch({ type: 'PAUSE' });
       dispatch({
@@ -379,11 +381,24 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     };
   }, [state.isRunning]);
 
+  // Capture complete post-reducer snapshots, including cumulative diagnostics.
+  useEffect(() => {
+    if (state.step === 0) return;
+    setTimelineFrames(prev => {
+      const duplicate = prev.find(f => f.t === state.t && f.step === state.step);
+      if (duplicate && !state.isRunning) return prev;
+      const frame = { t: state.t, C: new Float64Array(state.C), step: state.step, history: [...state.history], massBalance: state.massBalance };
+      return [...prev.filter(f => f.t < state.t), frame].slice(-60);
+    });
+  }, [state.step, state.t, state.C]);
+
   const startSimulation = () => dispatch({ type: 'START' });
   const pauseSimulation = () => dispatch({ type: 'PAUSE' });
   const stopSimulation = () => dispatch({ type: 'STOP' });
   const resetSimulation = () => {
     setTimelineFrames([]);
+    setOptimizationResult(null);
+    setSelectedStation(null);
     dispatch({ type: 'RESET' });
   };
   const stepSimulationOnce = () => executeBatch(1);
@@ -399,7 +414,7 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         closest = f;
       }
     }
-    dispatch({ type: 'SEEK', C: new Float64Array(closest.C), t: closest.t });
+    dispatch({ type: 'SEEK', frame: closest });
   };
 
   const updateParams = (updates: Partial<SimulationParams>) => {
@@ -411,6 +426,7 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     dispatch({
       type: 'UPDATE_PARAMS',
       updates: {
+        weather: { mode: "manual", sourceLabel: "Manual wind override", timestamp: new Date().toISOString(), windSpeedMs: speed, windFromDeg },
         wind: {
           ...stateRef.current.params.wind,
           speed,
@@ -454,13 +470,19 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const remappedSources = cur.params.sources.map((s) => {
       if (s.lat !== undefined && s.lng !== undefined) {
         const gc = latLngToGridCoords(s.lat, s.lng, newGrid);
-        return { ...s, x: gc.x, y: gc.y };
+        return { ...s, x: gc.x, y: gc.y, enabled: gc.inside ? s.enabled : false,
+          lineCoords: s.lineCoords?.map(pt => ({ ...pt, ...latLngToGridCoords(pt.lat, pt.lng, newGrid) })),
+          polygonCoords: s.polygonCoords?.map(pt => ({ ...pt, ...latLngToGridCoords(pt.lat, pt.lng, newGrid) })) };
       }
       const ll = gridCoordsToLatLng(s.x, s.y, newGrid);
       return { ...s, lat: ll.lat, lng: ll.lng };
     });
 
     setTimelineFrames([]);
+    setReceptors([]);
+    setExistingStations([]);
+    setOptimizationResult(null);
+    setSelectedStation(null);
     dispatch({
       type: 'LOAD_PARAMS',
       params: { ...cur.params, grid: newGrid, sources: remappedSources },
@@ -561,6 +583,10 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const found = scenarios.find((s) => s.id === id);
     if (found) {
       setTimelineFrames([]);
+      setOptimizationResult(null);
+      setSelectedStation(null);
+      setReceptors([]);
+      setExistingStations([]);
       dispatch({ type: 'LOAD_PARAMS', params: found.params });
     }
   };
@@ -569,6 +595,10 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const preset = GUIDED_PRESETS.find((p) => p.id === id);
     if (preset) {
       setTimelineFrames([]);
+      setOptimizationResult(null);
+      setSelectedStation(null);
+      setReceptors([]);
+      setExistingStations([]);
       dispatch({ type: 'LOAD_PARAMS', params: preset.params as SimulationParams });
     }
   };
@@ -592,9 +622,7 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       optimizerConfig
     );
     setOptimizationResult(res);
-    if (res.recommendations.length > 0) {
-      setSelectedStation(res.recommendations[0]);
-    }
+    setSelectedStation(res.recommendations[0] ?? null);
   };
 
   return (
@@ -645,3 +673,4 @@ export const useSimulation = (): SimulationContextType => {
   }
   return context;
 };
+

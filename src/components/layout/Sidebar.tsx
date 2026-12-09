@@ -44,30 +44,30 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onCloseMobile?: () => voi
       className={`${
         mobileOpen ? 'fixed inset-y-0 left-0 z-50 flex' : 'hidden md:flex'
       } ${
-        collapsed ? 'w-16' : 'w-60'
-      } shrink-0 bg-[#111C2C] text-[#EAF1F7] flex-col justify-between border-r border-[#25364C] transition-all duration-200 select-none`}
+        collapsed && !mobileOpen ? 'w-[72px]' : 'w-56'
+      } shrink-0 bg-[#FFFFFF] text-[#182B35] flex-col justify-between border-r border-[#D4DDE1] transition-all duration-200 select-none`}
     >
       <div className="flex flex-col min-h-0 overflow-y-auto">
         {/* Brand Header */}
-        <div className="px-3.5 py-4 border-b border-[#25364C] flex items-center justify-between gap-2">
+        <div className="px-3 py-4 border-b border-[#D4DDE1] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded bg-[#17B897]/20 border border-[#17B897]/50 flex items-center justify-center shrink-0">
-              <Wind className="w-4 h-4 text-[#35C8CF]" />
+            <div className="w-8 h-8 rounded bg-[#276B58]/20 border border-[#276B58]/50 flex items-center justify-center shrink-0">
+              <Wind className="w-4 h-4 text-[#235E86]" />
             </div>
-            {!collapsed && (
+            {(!collapsed || mobileOpen) && (
               <div className="min-w-0">
                 <h1 className="font-bold text-sm tracking-tight truncate">
-                  BreezeLab <span className="text-[#35C8CF] font-mono text-xs">2.0</span>
+                  BreezeLab <span className="text-[#235E86] font-mono text-xs">2.0</span>
                 </h1>
-                <p className="text-[10px] text-[#8292A6] tracking-wider uppercase truncate">
-                  Geospatial Intelligence
+                <p className="text-[10px] text-[#526570] tracking-wider uppercase truncate">
+                  Geospatial Lab
                 </p>
               </div>
             )}
           </div>
           <button
             onClick={() => setCollapsed(!collapsed)}
-            className="hidden md:flex p-1 rounded hover:bg-[#182536] text-[#8292A6] hover:text-[#EAF1F7]"
+            className="hidden md:flex p-1 rounded hover:bg-[#F0F4F5] text-[#526570] hover:text-[#182B35]"
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
             {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -78,8 +78,8 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onCloseMobile?: () => voi
         <nav className="p-2 space-y-3">
           {['COMMAND', 'MODELLING', 'INTELLIGENCE', 'REPORTS', 'SYSTEM'].map((group) => (
             <div key={group}>
-              {!collapsed && (
-                <p className="px-2.5 mb-1 text-[9px] font-bold tracking-[0.16em] text-[#8292A6]">
+              {(!collapsed || mobileOpen) && (
+                <p className="px-2.5 mb-1 text-[11px] font-bold tracking-[0.16em] text-[#526570]">
                   {group}
                 </p>
               )}
@@ -94,15 +94,15 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onCloseMobile?: () => voi
                       onClick={onCloseMobile}
                       title={collapsed ? item.label : undefined}
                       className={({ isActive }) =>
-                        `flex items-center gap-2.5 px-2.5 py-2 rounded text-xs font-medium transition-colors ${
+                        `flex items-center gap-2.5 px-2.5 py-2 rounded text-sm font-medium transition-colors ${
                           isActive
-                            ? 'bg-[#17B897]/20 text-[#35C8CF] border border-[#17B897]/40'
-                            : 'text-[#8292A6] hover:bg-[#182536] hover:text-[#EAF1F7] border border-transparent'
+                            ? 'bg-[#276B58]/20 text-[#235E86] border border-[#276B58]/40'
+                            : 'text-[#526570] hover:bg-[#F0F4F5] hover:text-[#182B35] border border-transparent'
                         }`
                       }
                     >
                       <Icon className="w-4 h-4 shrink-0" />
-                      {!collapsed && <span className="truncate">{item.label}</span>}
+                      {(!collapsed || mobileOpen) && <span className="truncate">{item.label}</span>}
                     </NavLink>
                   );
                 })}
@@ -112,10 +112,10 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onCloseMobile?: () => voi
         </nav>
       </div>
 
-      {!collapsed && (
-        <div className="p-3 border-t border-[#25364C] bg-[#0B1220]/50">
-          <div className="text-[10px] text-[#8292A6] leading-relaxed">
-            <div className="font-semibold text-[#EAF1F7]">UBA0611 · Vector Calculus</div>
+      {(!collapsed || mobileOpen) && (
+        <div className="p-3 border-t border-[#D4DDE1] bg-[#F3F5F7]/50">
+          <div className="text-[10px] text-[#526570] leading-relaxed">
+            <div className="font-semibold text-[#182B35]">UBA0611 · Vector Calculus</div>
             <div>Advection–Diffusion PDE & Station Optimization</div>
           </div>
         </div>
@@ -123,3 +123,4 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onCloseMobile?: () => voi
     </aside>
   );
 };
+

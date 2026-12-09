@@ -3,14 +3,14 @@
 
 @layer base {
   :root {
-    --bg-deep: #0B1220;
-    --bg-navy: #111C2C;
-    --bg-panel: #182536;
-    --border-subtle: #25364C;
-    --text-main: #EAF1F7;
-    --text-slate: #8292A6;
-    --accent-cyan: #35C8CF;
-    --accent-teal: #17B897;
+    --bg-deep: #F3F5F7;
+    --bg-navy: #FFFFFF;
+    --bg-panel: #F0F4F5;
+    --border-subtle: #D4DDE1;
+    --text-main: #182B35;
+    --text-slate: #526570;
+    --accent-cyan: #235E86;
+    --accent-teal: #276B58;
     --pollution-1: #163B70;
     --pollution-2: #1677A7;
     --pollution-3: #29B9B7;
@@ -46,3 +46,33 @@
     overflow: visible !important;
   }
 }
+
+
+/* Calm, high-contrast scientific workspace. The concentration ramp is unchanged. */
+:root { color-scheme: light; }
+.workspace-main > * { min-width: 0; }
+.workspace-main input, .workspace-main select, .workspace-main textarea { max-width: 100%; min-width: 0; }
+.workspace-main button, .workspace-main a, header button, aside a { transition: background-color .15s ease, border-color .15s ease; }
+button:not(:disabled), select, input[type="range"] { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+:focus-visible { outline: 2px solid #235E86; outline-offset: 3px; }
+::placeholder { color: #526570; opacity: 1; }
+.simulation-workbench { align-items: start; }
+.simulation-map { grid-row: 1; }
+@media (min-width: 1280px) {
+  .simulation-workbench { grid-template-columns: minmax(200px, 258px) minmax(0, 1fr); }
+  .simulation-map { grid-column: 2; grid-row: 1; }
+  .simulation-side:last-child { grid-column: 1 / -1; }
+}
+@media (min-width: 1440px) {
+  .simulation-workbench { grid-template-columns: minmax(220px, 250px) minmax(0, 1fr) minmax(210px, 246px); }
+  .simulation-map { grid-column: 2; grid-row: 1; }
+  .simulation-side:last-child { grid-column: 3; grid-row: 1; }
+  .simulation-side { max-height: clamp(560px, 80vh, 930px); }
+}
+@media print {
+  #root, #root > div, #root > div > div, main { height: auto !important; overflow: visible !important; display: block !important; }
+  .no-print { display: none !important; }
+}
+
+.workspace-main input[type="checkbox"] { accent-color: #276B58; }

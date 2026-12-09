@@ -26,32 +26,32 @@ export const TopBar: React.FC<{ onToggleMobile?: () => void }> = ({ onToggleMobi
   const domainLabel = state.params.grid.bounds?.label || 'Chennai Domain';
 
   return (
-    <header className="h-12 bg-[#111C2C] border-b border-[#25364C] px-4 flex items-center justify-between gap-3 shrink-0">
+    <header className="h-14 bg-[#FFFFFF] border-b border-[#D4DDE1] px-4 flex items-center justify-between gap-3 shrink-0">
       <div className="flex items-center gap-3 min-w-0">
         <button
           onClick={onToggleMobile}
-          className="md:hidden p-1.5 rounded bg-[#182536] text-[#EAF1F7]"
+          className="md:hidden p-1.5 rounded bg-[#F0F4F5] text-[#182B35]"
           aria-label="Open menu"
         >
           <Menu className="w-4 h-4" />
         </button>
-        <h2 className="text-sm font-semibold text-[#EAF1F7] truncate">{title}</h2>
-        <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#182536] border border-[#25364C] text-[11px] text-[#8292A6]">
-          <MapPin className="w-3 h-3 text-[#17B897]" />
+        <h2 className="text-sm font-semibold text-[#182B35] truncate">{title}</h2>
+        <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F0F4F5] border border-[#D4DDE1] text-[11px] text-[#526570]">
+          <MapPin className="w-3 h-3 text-[#276B58]" />
           <span className="truncate max-w-[180px]">{domainLabel}</span>
         </span>
         <span
-          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono ${
+          className={`hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono ${
             state.isRunning
-              ? 'bg-[#17B897]/20 text-[#17B897] border border-[#17B897]/40'
+              ? 'bg-[#276B58]/20 text-[#276B58] border border-[#276B58]/40'
               : state.isComplete
-              ? 'bg-[#35C8CF]/20 text-[#35C8CF] border border-[#35C8CF]/40'
-              : 'bg-[#182536] text-[#8292A6] border border-[#25364C]'
+              ? 'bg-[#235E86]/20 text-[#235E86] border border-[#235E86]/40'
+              : 'bg-[#F0F4F5] text-[#526570] border border-[#D4DDE1]'
           }`}
         >
           <span
             className={`w-1.5 h-1.5 rounded-full ${
-              state.isRunning ? 'bg-[#17B897] animate-pulse' : state.isComplete ? 'bg-[#35C8CF]' : 'bg-[#8292A6]'
+              state.isRunning ? 'bg-[#276B58] animate-pulse' : state.isComplete ? 'bg-[#235E86]' : 'bg-[#526570]'
             }`}
           />
           {state.isRunning ? 'RUNNING' : state.isComplete ? 'COMPLETE' : state.t > 0 ? 'PAUSED' : 'IDLE'} ·{' '}
@@ -60,11 +60,11 @@ export const TopBar: React.FC<{ onToggleMobile?: () => void }> = ({ onToggleMobi
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
-        <div className="flex items-center bg-[#182536] p-0.5 rounded border border-[#25364C]">
+        <div className="flex items-center bg-[#F0F4F5] p-0.5 rounded border border-[#D4DDE1]">
           {state.isRunning ? (
             <button
               onClick={pauseSimulation}
-              className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium text-[#F2DF54] hover:bg-[#111C2C]"
+              className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium text-[#8A610B] hover:bg-[#FFFFFF]"
             >
               <Pause className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Pause</span>
@@ -73,7 +73,7 @@ export const TopBar: React.FC<{ onToggleMobile?: () => void }> = ({ onToggleMobi
             <button
               onClick={startSimulation}
               disabled={state.isComplete}
-              className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium text-[#17B897] hover:bg-[#111C2C] disabled:opacity-40"
+              className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium text-[#276B58] hover:bg-[#FFFFFF] disabled:opacity-40"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               <span className="hidden sm:inline">Run</span>
@@ -81,7 +81,7 @@ export const TopBar: React.FC<{ onToggleMobile?: () => void }> = ({ onToggleMobi
           )}
           <button
             onClick={resetSimulation}
-            className="flex items-center gap-1 px-2 py-1 rounded text-xs font-medium text-[#8292A6] hover:text-[#EAF1F7] hover:bg-[#111C2C]"
+            className="flex items-center gap-1 px-2 py-1 rounded text-xs font-medium text-[#526570] hover:text-[#182B35] hover:bg-[#FFFFFF]"
             title="Reset Simulation"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -90,12 +90,13 @@ export const TopBar: React.FC<{ onToggleMobile?: () => void }> = ({ onToggleMobi
 
         <Link
           to="/mathematics"
-          className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded border border-[#25364C] bg-[#182536] text-xs text-[#8292A6] hover:text-[#EAF1F7]"
+          className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded border border-[#D4DDE1] bg-[#F0F4F5] text-xs text-[#526570] hover:text-[#182B35]"
         >
-          <HelpCircle className="w-3.5 h-3.5 text-[#35C8CF]" />
+          <HelpCircle className="w-3.5 h-3.5 text-[#235E86]" />
           <span>Methodology</span>
         </Link>
       </div>
     </header>
   );
 };
+

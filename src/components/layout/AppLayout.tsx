@@ -7,7 +7,7 @@ export const AppLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#0B1220] text-[#EAF1F7] antialiased">
+    <div className="flex h-dvh w-full overflow-hidden bg-[#F3F5F7] text-[#182B35] antialiased">
       <Sidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
       {mobileOpen && (
         <div
@@ -17,10 +17,11 @@ export const AppLayout: React.FC = () => {
       )}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <TopBar onToggleMobile={() => setMobileOpen(!mobileOpen)} />
-        <main className="flex-1 overflow-y-auto p-4 md:p-5">
+        <main className="workspace-main flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:p-6">
           <Outlet />
         </main>
       </div>
     </div>
   );
 };
+

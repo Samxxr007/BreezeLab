@@ -31,7 +31,7 @@ jobs:
 
       - name: Execute 14-Test Numerical & Geospatial Validation Suite
         run: |
-          npx tsc src/mathematics/numericalValidation.ts --outDir temp-ci --target es2022 --module commonjs --esModuleInterop --ignoreConfig
+          npx tsc src/mathematics/numericalValidation.ts --outDir temp-ci --target es2022 --module commonjs --esModuleInterop --skipLibCheck --ignoreConfig
           echo '{"type":"commonjs"}' > temp-ci/package.json
           node -e '
             const { runAllTests } = require("./temp-ci/mathematics/numericalValidation.js");
@@ -71,3 +71,4 @@ jobs:
       - name: Run Python Solver Parity Tests
         working-directory: backend
         run: python -m pytest -v
+

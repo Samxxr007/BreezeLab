@@ -35,7 +35,6 @@ export const SimulationPage: React.FC = () => {
     state,
     timelineFrames,
     seekTimeline,
-    receptors,
     setReceptors,
     optimizationResult,
     runStationOptimization,
@@ -58,12 +57,13 @@ export const SimulationPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('Chennai, Tamil Nadu');
   const [searchResults, setSearchResults] = useState<GeocodingResult[]>([]);
   const [searching, setSearching] = useState(false);
+  const [searchMessage, setSearchMessage] = useState('');
   const [domainSizeM, setDomainSizeM] = useState(state.params.grid.width);
   const [osmCandidates, setOsmCandidates] = useState<CandidateOsmEmitter[]>([]);
   const [osmStatus, setOsmStatus] = useState<string>('');
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [placeMode, setPlaceMode] = useState<'none' | 'point' | 'line' | 'area'>('none');
-  const [basemap, setBasemap] = useState<BasemapStyle>('dark');
+  const [basemap, setBasemap] = useState<BasemapStyle>('streets');
   const [opacity, setOpacity] = useState(0.75);
   const [showHeatmap, setShowHeatmap] = useState(true);
   const [showWindVectors, setShowWindVectors] = useState(true);
@@ -80,11 +80,14 @@ export const SimulationPage: React.FC = () => {
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     setSearching(true);
+    setSearchMessage('');
     try {
       const res = await searchLocations(searchQuery);
       setSearchResults(res);
+      if (!res.length) setSearchMessage('No matching locations. Try a city or a more specific address.');
     } catch {
       setSearchResults([]);
+      setSearchMessage('Location search unavailable. Please try again.');
     } finally {
       setSearching(false);
     }
@@ -93,7 +96,8 @@ export const SimulationPage: React.FC = () => {
   const handleSelectLocation = async (loc: GeocodingResult) => {
     setGeographicDomain(loc.lat, loc.lng, domainSizeM, loc.displayName.split(',')[0]);
     setSearchResults([]);
-    resetSimulation();
+    setOsmCandidates([]);
+    setOsmStatus('');
   };
 
   const handleDiscoverOsm = async () => {
@@ -101,9 +105,7 @@ export const SimulationPage: React.FC = () => {
     setOsmStatus('Querying OpenStreetMap features...');
     const res = await fetchOsmFeatures(bounds);
     setOsmCandidates(res.emitters);
-    if (res.receptors.length > 0) {
-      setReceptors(res.receptors);
-    }
+    if (!res.fromFallback) setReceptors(res.receptors);
     setOsmStatus(
       res.fromFallback
         ? `Overpass unavailable (${res.error}). Add sources manually on the map.`
@@ -122,6 +124,8 @@ export const SimulationPage: React.FC = () => {
   const confirmOsmCandidate = (cand: CandidateOsmEmitter) => {
     addGeoSource(cand.lat, cand.lng, cand.suggestedRateUgS, `${cand.name} (Confirmed)`, {
       kind: cand.kind,
+      lineCoords: cand.kind === 'line' ? cand.coords : undefined,
+      polygonCoords: cand.kind === 'area' ? cand.coords : undefined,
       dataOrigin: 'assumed',
     });
     setOsmCandidates((prev) => prev.filter((c) => c.id !== cand.id));
@@ -132,14 +136,14 @@ export const SimulationPage: React.FC = () => {
     : 0;
 
   return (
-    <div className="flex flex-col gap-3 h-full">
+    <div className="flex flex-col gap-3 min-w-0">
       {/* Main 3-Pane Command Workspace */}
-      <div className="flex-1 grid grid-cols-1 xl:grid-cols-12 gap-3 min-h-[560px]">
+      <div className="simulation-workbench grid grid-cols-1 gap-3 min-w-0">
         {/* Left Configuration Panel */}
-        <div className="xl:col-span-3 bg-[#111C2C] border border-[#25364C] rounded-lg p-3 space-y-3 overflow-y-auto max-h-[760px]">
+        <div className="simulation-side min-w-0 bg-[#FFFFFF] border border-[#D4DDE1] rounded-lg p-3 space-y-3 overflow-y-auto">
           {/* Location Search & Domain */}
-          <div className="space-y-2 pb-3 border-b border-[#25364C]">
-            <div className="text-[10px] font-bold tracking-wider uppercase text-[#35C8CF] flex items-center gap-1.5">
+          <div className="space-y-2 pb-3 border-b border-[#D4DDE1]">
+            <div className="text-[11px] font-bold tracking-wider uppercase text-[#235E86] flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5" /> Geographic Domain
             </div>
             <form onSubmit={handleSearch} className="flex gap-1.5">
@@ -148,23 +152,24 @@ export const SimulationPage: React.FC = () => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search city, factory, highway..."
-                className="flex-1 bg-[#182536] border border-[#25364C] rounded px-2.5 py-1.5 text-xs text-[#EAF1F7]"
+                className="flex-1 min-w-0 bg-[#F0F4F5] border border-[#D4DDE1] rounded px-2.5 py-1.5 text-sm text-[#182B35]"
               />
               <button
                 type="submit"
                 disabled={searching}
-                className="px-2.5 py-1.5 bg-[#17B897] text-[#0B1220] rounded text-xs font-semibold"
+                className="px-2.5 py-1.5 bg-[#276B58] text-[#FFFFFF] rounded text-sm font-semibold"
               >
                 <Search className="w-3.5 h-3.5" />
               </button>
             </form>
+            {searchMessage && <p role="status" className="text-sm text-[#526570]">{searchMessage}</p>}
             {searchResults.length > 0 && (
-              <div className="bg-[#182536] border border-[#25364C] rounded max-h-32 overflow-y-auto divide-y divide-[#25364C]">
+              <div className="bg-[#F0F4F5] border border-[#D4DDE1] rounded max-h-32 overflow-y-auto divide-y divide-[#D4DDE1]">
                 {searchResults.map((r, i) => (
                   <button
                     key={i}
                     onClick={() => handleSelectLocation(r)}
-                    className="w-full text-left px-2.5 py-1.5 text-[11px] text-[#EAF1F7] hover:bg-[#111C2C]"
+                    className="w-full text-left px-2.5 py-1.5 text-[11px] text-[#182B35] hover:bg-[#FFFFFF]"
                   >
                     {r.displayName}
                   </button>
@@ -172,7 +177,7 @@ export const SimulationPage: React.FC = () => {
               </div>
             )}
 
-            <div className="flex items-center justify-between text-[11px] text-[#8292A6]">
+            <div className="flex items-center justify-between text-[11px] text-[#526570]">
               <span>Domain Span (m):</span>
               <select
                 value={domainSizeM}
@@ -181,7 +186,7 @@ export const SimulationPage: React.FC = () => {
                   setDomainSizeM(sz);
                   if (bounds) setGeographicDomain(bounds.centerLat, bounds.centerLng, sz, bounds.label);
                 }}
-                className="bg-[#182536] border border-[#25364C] rounded px-2 py-1 text-xs text-[#EAF1F7]"
+                className="bg-[#F0F4F5] border border-[#D4DDE1] rounded px-2 py-1 text-sm text-[#182B35]"
               >
                 <option value={1000}>1 km × 1 km (Local)</option>
                 <option value={2000}>2 km × 2 km (District)</option>
@@ -192,22 +197,22 @@ export const SimulationPage: React.FC = () => {
 
             <button
               onClick={handleDiscoverOsm}
-              className="w-full py-1.5 px-2.5 bg-[#182536] hover:bg-[#223247] border border-[#25364C] rounded text-[11px] font-medium text-[#35C8CF]"
+              className="w-full py-1.5 px-2.5 bg-[#F0F4F5] hover:bg-[#E5ECEE] border border-[#D4DDE1] rounded text-[11px] font-medium text-[#235E86]"
             >
               Scan OSM Facilities & Receptors
             </button>
-            {osmStatus && <p className="text-[10px] text-[#8292A6]">{osmStatus}</p>}
+            {osmStatus && <p className="text-[11px] text-[#526570]">{osmStatus}</p>}
             {osmCandidates.length > 0 && (
               <div className="space-y-1 max-h-28 overflow-y-auto">
                 {osmCandidates.slice(0, 5).map((c) => (
                   <div
                     key={c.id}
-                    className="flex items-center justify-between bg-[#182536] px-2 py-1 rounded text-[10px]"
+                    className="flex items-center justify-between bg-[#F0F4F5] px-2 py-1 rounded text-[11px]"
                   >
                     <span className="truncate max-w-[140px]">{c.name}</span>
                     <button
                       onClick={() => confirmOsmCandidate(c)}
-                      className="text-[#17B897] font-semibold hover:underline shrink-0"
+                      className="text-[#276B58] font-semibold hover:underline shrink-0"
                     >
                       + Confirm
                     </button>
@@ -218,8 +223,8 @@ export const SimulationPage: React.FC = () => {
           </div>
 
           {/* Guided Presets */}
-          <div className="space-y-1.5 pb-3 border-b border-[#25364C]">
-            <div className="text-[10px] font-bold tracking-wider uppercase text-[#8292A6]">
+          <div className="space-y-1.5 pb-3 border-b border-[#D4DDE1]">
+            <div className="text-[11px] font-bold tracking-wider uppercase text-[#526570]">
               Guided Presets (Hypothetical Rates)
             </div>
             <select
@@ -230,7 +235,7 @@ export const SimulationPage: React.FC = () => {
                   resetSimulation();
                 }
               }}
-              className="w-full bg-[#182536] border border-[#25364C] rounded px-2 py-1.5 text-xs text-[#EAF1F7]"
+              className="w-full bg-[#F0F4F5] border border-[#D4DDE1] rounded px-2 py-1.5 text-sm text-[#182B35]"
             >
               <option value="">Select guided scenario...</option>
               {GUIDED_PRESETS.map((p) => (
@@ -242,32 +247,32 @@ export const SimulationPage: React.FC = () => {
           </div>
 
           {/* Atmospheric & Weather Controls */}
-          <div className="space-y-2 pb-3 border-b border-[#25364C]">
+          <div className="space-y-2 pb-3 border-b border-[#D4DDE1]">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold tracking-wider uppercase text-[#35C8CF] flex items-center gap-1">
+              <span className="text-[11px] font-bold tracking-wider uppercase text-[#235E86] flex items-center gap-1">
                 <CloudSun className="w-3.5 h-3.5" /> Weather & Wind
               </span>
               <button
                 onClick={handleFetchWeather}
                 disabled={weatherLoading}
-                className="text-[10px] px-2 py-0.5 bg-[#17B897]/20 text-[#17B897] border border-[#17B897]/40 rounded"
+                className="text-[11px] px-2 py-0.5 bg-[#276B58]/20 text-[#276B58] border border-[#276B58]/40 rounded"
               >
                 {weatherLoading ? 'Loading...' : 'Fetch Live'}
               </button>
             </div>
             {state.params.weather && (
-              <div className="text-[10px] text-[#8292A6] bg-[#182536] p-2 rounded border border-[#25364C]">
-                <div className="text-[#EAF1F7] font-medium">{state.params.weather.sourceLabel}</div>
+              <div className="text-[11px] text-[#526570] bg-[#F0F4F5] p-2 rounded border border-[#D4DDE1]">
+                <div className="text-[#182B35] font-medium">{state.params.weather.sourceLabel}</div>
                 {state.params.weather.errorNote && (
-                  <div className="text-[#F2DF54] mt-0.5">{state.params.weather.errorNote}</div>
+                  <div className="text-[#8A610B] mt-0.5">{state.params.weather.errorNote}</div>
                 )}
               </div>
             )}
 
-            <div className="space-y-1 text-xs">
+            <div className="space-y-1 text-sm">
               <div className="flex justify-between">
-                <span className="text-[#8292A6]">Wind Speed</span>
-                <span className="font-mono text-[#EAF1F7]">{state.params.wind.speed.toFixed(1)} m/s</span>
+                <span className="text-[#526570]">Wind Speed</span>
+                <span className="font-mono text-[#182B35]">{state.params.wind.speed.toFixed(1)} m/s</span>
               </div>
               <input
                 type="range"
@@ -276,14 +281,14 @@ export const SimulationPage: React.FC = () => {
                 step="0.2"
                 value={state.params.wind.speed}
                 onChange={(e) => updateWind(parseFloat(e.target.value), state.params.wind.directionDeg)}
-                className="w-full accent-[#17B897]"
+                className="w-full accent-[#276B58]"
               />
             </div>
 
-            <div className="space-y-1 text-xs">
+            <div className="space-y-1 text-sm">
               <div className="flex justify-between">
-                <span className="text-[#8292A6]">Wind From (Met °)</span>
-                <span className="font-mono text-[#EAF1F7]">{state.params.wind.directionDeg.toFixed(0)}°</span>
+                <span className="text-[#526570]">Wind From (Met °)</span>
+                <span className="font-mono text-[#182B35]">{state.params.wind.directionDeg.toFixed(0)}°</span>
               </div>
               <input
                 type="range"
@@ -292,14 +297,14 @@ export const SimulationPage: React.FC = () => {
                 step="5"
                 value={state.params.wind.directionDeg}
                 onChange={(e) => updateWind(state.params.wind.speed, parseFloat(e.target.value))}
-                className="w-full accent-[#17B897]"
+                className="w-full accent-[#276B58]"
               />
             </div>
 
-            <div className="space-y-1 text-xs">
+            <div className="space-y-1 text-sm">
               <div className="flex justify-between">
-                <span className="text-[#8292A6]">Diffusion D</span>
-                <span className="font-mono text-[#EAF1F7]">{state.params.diffusion.toFixed(1)} m²/s</span>
+                <span className="text-[#526570]">Diffusion D</span>
+                <span className="font-mono text-[#182B35]">{state.params.diffusion.toFixed(1)} m²/s</span>
               </div>
               <input
                 type="range"
@@ -308,21 +313,21 @@ export const SimulationPage: React.FC = () => {
                 step="1"
                 value={state.params.diffusion}
                 onChange={(e) => updateParams({ diffusion: parseFloat(e.target.value) })}
-                className="w-full accent-[#35C8CF]"
+                className="w-full accent-[#235E86]"
               />
             </div>
           </div>
 
           {/* Model Mode & Stability */}
-          <div className="space-y-2 text-xs">
+          <div className="space-y-2 text-sm">
             <div className="flex items-center justify-between">
-              <span className="text-[#8292A6] flex items-center gap-1">
+              <span className="text-[#526570] flex items-center gap-1">
                 <Sliders className="w-3.5 h-3.5" /> Dispersion Mode
               </span>
               <select
                 value={state.params.modelMode ?? 'eulerian'}
                 onChange={(e) => updateParams({ modelMode: e.target.value as 'eulerian' | 'gaussian' | 'particles' })}
-                className="bg-[#182536] border border-[#25364C] rounded px-2 py-1 text-xs text-[#EAF1F7]"
+                className="bg-[#F0F4F5] border border-[#D4DDE1] rounded px-2 py-1 text-sm text-[#182B35]"
               >
                 <option value="eulerian">Eulerian PDE (2-D)</option>
                 <option value="gaussian">Gaussian Plume (Steady)</option>
@@ -331,10 +336,10 @@ export const SimulationPage: React.FC = () => {
             </div>
 
             <div
-              className={`p-2 rounded text-[10px] border ${
+              className={`p-2 rounded text-[11px] border ${
                 stability.stable
-                  ? 'bg-[#17B897]/10 border-[#17B897]/30 text-[#17B897]'
-                  : 'bg-[#F2DF54]/10 border-[#F2DF54]/30 text-[#F2DF54]'
+                  ? 'bg-[#276B58]/10 border-[#276B58]/30 text-[#276B58]'
+                  : 'bg-[#8A610B]/10 border-[#8A610B]/30 text-[#8A610B]'
               }`}
             >
               CFL+Diff ν = {stability.combinedNumber.toFixed(3)} ·{' '}
@@ -344,15 +349,15 @@ export const SimulationPage: React.FC = () => {
         </div>
 
         {/* Center Flagship Interactive Map */}
-        <div className="xl:col-span-6 flex flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#111C2C] border border-[#25364C] rounded-lg px-3 py-2 text-xs">
+        <div className="simulation-map min-w-0 flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FFFFFF] border border-[#D4DDE1] rounded-lg px-3 py-2 text-sm">
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => setPlaceMode(placeMode === 'point' ? 'none' : 'point')}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium ${
+                className={`flex items-center gap-1 px-2.5 py-1 rounded text-sm font-medium ${
                   placeMode === 'point'
-                    ? 'bg-[#17B897] text-[#0B1220]'
-                    : 'bg-[#182536] text-[#EAF1F7] border border-[#25364C]'
+                    ? 'bg-[#276B58] text-[#FFFFFF]'
+                    : 'bg-[#F0F4F5] text-[#182B35] border border-[#D4DDE1]'
                 }`}
               >
                 <PlusCircle className="w-3.5 h-3.5" />
@@ -362,7 +367,7 @@ export const SimulationPage: React.FC = () => {
               <select
                 value={basemap}
                 onChange={(e) => setBasemap(e.target.value as BasemapStyle)}
-                className="bg-[#182536] border border-[#25364C] rounded px-2 py-1 text-xs text-[#EAF1F7]"
+                className="bg-[#F0F4F5] border border-[#D4DDE1] rounded px-2 py-1 text-sm text-[#182B35]"
               >
                 <option value="dark">Dark Scientific</option>
                 <option value="streets">Street Map</option>
@@ -370,25 +375,27 @@ export const SimulationPage: React.FC = () => {
               </select>
             </div>
 
-            <div className="flex items-center gap-2 text-[11px]">
-              <label className="flex items-center gap-1 cursor-pointer text-[#8292A6]">
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <label className="flex items-center gap-1 cursor-pointer text-[#526570]">
                 <input type="checkbox" checked={showHeatmap} onChange={(e) => setShowHeatmap(e.target.checked)} />
                 Heatmap
               </label>
-              <label className="flex items-center gap-1 cursor-pointer text-[#8292A6]">
+              <label className="flex items-center gap-1 cursor-pointer text-[#526570]">
                 <input type="checkbox" checked={showWindVectors} onChange={(e) => setShowWindVectors(e.target.checked)} />
                 Wind
               </label>
-              <label className="flex items-center gap-1 cursor-pointer text-[#8292A6]">
+              <label className="flex items-center gap-1 cursor-pointer text-[#526570]">
                 <input type="checkbox" checked={showParticles} onChange={(e) => setShowParticles(e.target.checked)} />
                 Plume
               </label>
+              <label className="flex items-center gap-1 text-[#526570]"><input type="checkbox" checked={showReceptors} onChange={e => setShowReceptors(e.target.checked)} /> Receptors</label>
+              <label className="flex items-center gap-1 text-[#526570]"><input type="checkbox" checked={showProposed} onChange={e => setShowProposed(e.target.checked)} /> Stations</label>
               <button
                 onClick={() => setShow3dSurface(!show3dSurface)}
                 className={`flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] ${
                   show3dSurface
-                    ? 'bg-[#35C8CF]/20 border-[#35C8CF] text-[#35C8CF]'
-                    : 'bg-[#182536] border-[#25364C] text-[#8292A6]'
+                    ? 'bg-[#235E86]/20 border-[#235E86] text-[#235E86]'
+                    : 'bg-[#F0F4F5] border-[#D4DDE1] text-[#526570]'
                 }`}
               >
                 <Box className="w-3 h-3" /> 3D
@@ -400,14 +407,15 @@ export const SimulationPage: React.FC = () => {
                 step="0.05"
                 value={opacity}
                 onChange={(e) => setOpacity(parseFloat(e.target.value))}
-                className="w-16 accent-[#35C8CF]"
+                className="w-16 accent-[#235E86]"
                 title="Heatmap Opacity"
               />
             </div>
           </div>
 
-          <div className="flex-1 min-h-[480px]">
+          <div className="min-w-0">
             <GeospatialMap
+              heightClass="h-[clamp(420px,69vh,820px)]"
               basemap={basemap}
               opacity={opacity}
               showHeatmap={showHeatmap}
@@ -425,64 +433,64 @@ export const SimulationPage: React.FC = () => {
         </div>
 
         {/* Right Scientific Analysis & Source Panel */}
-        <div className="xl:col-span-3 bg-[#111C2C] border border-[#25364C] rounded-lg p-3 space-y-3 overflow-y-auto max-h-[760px]">
+        <div className="simulation-side min-w-0 bg-[#FFFFFF] border border-[#D4DDE1] rounded-lg p-3 space-y-3 overflow-y-auto">
           {/* Live Metrics */}
-          <div className="grid grid-cols-2 gap-2 pb-3 border-b border-[#25364C]">
-            <div className="bg-[#182536] p-2 rounded border border-[#25364C]">
-              <div className="text-[10px] text-[#8292A6]">Domain Mass</div>
-              <div className="text-sm font-mono font-bold text-[#EAF1F7]">
+          <div className="grid grid-cols-2 gap-2 pb-3 border-b border-[#D4DDE1]">
+            <div className="bg-[#F0F4F5] p-2 rounded border border-[#D4DDE1]">
+              <div className="text-[11px] text-[#526570]">Domain Mass</div>
+              <div className="text-sm font-mono font-bold text-[#182B35]">
                 {((state.massBalance?.domainMassUg ?? 0) / 1e6).toFixed(2)} g
               </div>
             </div>
-            <div className="bg-[#182536] p-2 rounded border border-[#25364C]">
-              <div className="text-[10px] text-[#8292A6]">Inspected Cell</div>
-              <div className="text-sm font-mono font-bold text-[#35C8CF]">
+            <div className="bg-[#F0F4F5] p-2 rounded border border-[#D4DDE1]">
+              <div className="text-[11px] text-[#526570]">Inspected Cell</div>
+              <div className="text-sm font-mono font-bold text-[#235E86]">
                 {selectedCellVal.toFixed(1)} µg/m²
               </div>
             </div>
-            <div className="bg-[#182536] p-2 rounded border border-[#25364C]">
-              <div className="text-[10px] text-[#8292A6]">Outflow Loss</div>
-              <div className="text-xs font-mono text-[#EAF1F7]">
+            <div className="bg-[#F0F4F5] p-2 rounded border border-[#D4DDE1]">
+              <div className="text-[11px] text-[#526570]">Outflow Loss</div>
+              <div className="text-sm font-mono text-[#182B35]">
                 {((state.massBalance?.boundaryOutflowUg ?? 0) / 1e6).toFixed(2)} g
               </div>
             </div>
-            <div className="bg-[#182536] p-2 rounded border border-[#25364C]">
-              <div className="text-[10px] text-[#8292A6]">Balance Residual</div>
-              <div className="text-xs font-mono text-[#17B897]">
+            <div className="bg-[#F0F4F5] p-2 rounded border border-[#D4DDE1]">
+              <div className="text-[11px] text-[#526570]">Balance Residual</div>
+              <div className="text-sm font-mono text-[#276B58]">
                 {(state.massBalance?.residualUg ?? 0).toExponential(1)}
               </div>
             </div>
           </div>
 
           {/* Sources List */}
-          <div className="space-y-2 pb-3 border-b border-[#25364C]">
+          <div className="space-y-2 pb-3 border-b border-[#D4DDE1]">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#EAF1F7] flex items-center gap-1">
-                <Layers className="w-3.5 h-3.5 text-[#F59E35]" /> Emission Sources ({state.params.sources.length})
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#182B35] flex items-center gap-1">
+                <Layers className="w-3.5 h-3.5 text-[#A45217]" /> Emission Sources ({state.params.sources.length})
               </span>
               <button
                 onClick={() => setShowSaveModal(true)}
-                className="text-[11px] flex items-center gap-1 text-[#35C8CF] hover:underline"
+                className="text-[11px] flex items-center gap-1 text-[#235E86] hover:underline"
               >
                 <Save className="w-3 h-3" /> Save
               </button>
             </div>
             <div className="space-y-1.5 max-h-40 overflow-y-auto">
               {state.params.sources.map((src) => (
-                <div key={src.id} className="bg-[#182536] p-2 rounded border border-[#25364C] text-xs space-y-1">
+                <div key={src.id} className="bg-[#F0F4F5] p-2 rounded border border-[#D4DDE1] text-sm space-y-1">
                   <div className="flex items-center justify-between">
                     <span className="font-medium truncate max-w-[160px]">{src.label}</span>
-                    <button onClick={() => removeSource(src.id)} className="text-[#D93434]">
+                    <button onClick={() => removeSource(src.id)} className="text-[#B42332]">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                   <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="text-[#8292A6] uppercase">{src.kind ?? 'point'} · µg/s:</span>
+                    <span className="text-[#526570] uppercase">{src.kind ?? 'point'} · µg/s:</span>
                     <input
                       type="number"
                       value={src.rate}
                       onChange={(e) => updateSource(src.id, { rate: parseFloat(e.target.value) || 0 })}
-                      className="w-24 bg-[#0B1220] border border-[#25364C] rounded px-1.5 py-0.5 font-mono text-right"
+                      className="w-24 bg-[#F3F5F7] border border-[#D4DDE1] rounded px-1.5 py-0.5 font-mono text-right"
                     />
                   </div>
                 </div>
@@ -491,39 +499,39 @@ export const SimulationPage: React.FC = () => {
           </div>
 
           {/* Monitoring Station Optimizer Quick Trigger */}
-          <div className="space-y-2 pb-3 border-b border-[#25364C]">
+          <div className="space-y-2 pb-3 border-b border-[#D4DDE1]">
             <button
               onClick={runStationOptimization}
-              className="w-full py-2 px-3 bg-[#17B897] hover:bg-[#14a184] text-[#0B1220] rounded font-semibold text-xs flex items-center justify-center gap-1.5"
+              className="w-full py-2 px-3 bg-[#276B58] hover:bg-[#205846] text-[#FFFFFF] rounded font-semibold text-sm flex items-center justify-center gap-1.5"
             >
               <Radio className="w-3.5 h-3.5" /> Recommend Monitoring Stations
             </button>
 
             {selectedStation && (
-              <div className="bg-[#182536] p-2.5 rounded border border-[#17B897]/40 text-[11px] space-y-1">
-                <div className="flex justify-between font-mono font-bold text-[#17B897]">
+              <div className="bg-[#F0F4F5] p-2.5 rounded border border-[#276B58]/40 text-[11px] space-y-1">
+                <div className="flex justify-between font-mono font-bold text-[#276B58]">
                   <span>{selectedStation.id}</span>
                   <span>Score: {selectedStation.suitabilityScore}/100</span>
                 </div>
-                <div className="text-[#35C8CF] capitalize">{selectedStation.category.replace('_', ' ')}</div>
-                <p className="text-[#EAF1F7] leading-snug">{selectedStation.reason}</p>
-                <div className="text-[#8292A6] text-[10px]">
+                <div className="text-[#235E86] capitalize">{selectedStation.category.replace('_', ' ')}</div>
+                <p className="text-[#182B35] leading-snug">{selectedStation.reason}</p>
+                <div className="text-[#526570] text-[11px]">
                   Modelled Conc: {selectedStation.predictedConcUgM2.toFixed(1)} µg/m² · Coverage +
                   {selectedStation.incrementalCoveragePct}%
                 </div>
               </div>
             )}
             {optimizationResult && (
-              <div className="text-[10px] text-[#8292A6]">
+              <div className="text-[11px] text-[#526570]">
                 Coverage: {optimizationResult.coverageBeforePct}% →{' '}
-                <span className="text-[#17B897] font-semibold">{optimizationResult.coverageAfterPct}%</span>
+                <span className="text-[#276B58] font-semibold">{optimizationResult.coverageAfterPct}%</span>
               </div>
             )}
           </div>
 
           {/* Scientific Uncertainty & Limitations */}
-          <div className="bg-[#182536] border border-[#25364C] rounded p-2.5 text-[10px] text-[#8292A6] space-y-1">
-            <div className="font-semibold text-[#F2DF54] flex items-center gap-1">
+          <div className="bg-[#F0F4F5] border border-[#D4DDE1] rounded p-2.5 text-[11px] text-[#526570] space-y-1">
+            <div className="font-semibold text-[#8A610B] flex items-center gap-1">
               <AlertTriangle className="w-3 h-3" /> Model Uncertainty & Scope
             </div>
             <p className="leading-relaxed">
@@ -535,12 +543,12 @@ export const SimulationPage: React.FC = () => {
       </div>
 
       {/* Bottom Playback & Timeline Scrubber */}
-      <div className="bg-[#111C2C] border border-[#25364C] rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-[#FFFFFF] border border-[#D4DDE1] rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           {state.isRunning ? (
             <button
               onClick={pauseSimulation}
-              className="px-3.5 py-1.5 bg-[#F2DF54] text-[#0B1220] rounded text-xs font-semibold flex items-center gap-1.5"
+              className="px-3.5 py-1.5 bg-[#8A610B] text-[#FFFFFF] rounded text-sm font-semibold flex items-center gap-1.5"
             >
               <Pause className="w-3.5 h-3.5" /> Pause
             </button>
@@ -548,14 +556,14 @@ export const SimulationPage: React.FC = () => {
             <button
               onClick={startSimulation}
               disabled={state.isComplete}
-              className="px-3.5 py-1.5 bg-[#17B897] text-[#0B1220] disabled:opacity-40 rounded text-xs font-semibold flex items-center gap-1.5"
+              className="px-3.5 py-1.5 bg-[#276B58] text-[#FFFFFF] disabled:opacity-40 rounded text-sm font-semibold flex items-center gap-1.5"
             >
               <Play className="w-3.5 h-3.5 fill-current" /> {state.t > 0 ? 'Resume' : 'Run'}
             </button>
           )}
           <button
             onClick={stopSimulation}
-            className="px-2.5 py-1.5 bg-[#182536] border border-[#25364C] rounded text-xs text-[#EAF1F7]"
+            className="px-2.5 py-1.5 bg-[#F0F4F5] border border-[#D4DDE1] rounded text-sm text-[#182B35]"
             title="Stop"
           >
             <Square className="w-3.5 h-3.5" />
@@ -563,21 +571,21 @@ export const SimulationPage: React.FC = () => {
           <button
             onClick={stepSimulationOnce}
             disabled={state.isRunning || state.isComplete}
-            className="px-2.5 py-1.5 bg-[#182536] border border-[#25364C] rounded text-xs text-[#EAF1F7] disabled:opacity-40 flex items-center gap-1"
+            className="px-2.5 py-1.5 bg-[#F0F4F5] border border-[#D4DDE1] rounded text-sm text-[#182B35] disabled:opacity-40 flex items-center gap-1"
           >
             <StepForward className="w-3.5 h-3.5" /> +{state.params.dt}s
           </button>
           <button
             onClick={resetSimulation}
-            className="px-2.5 py-1.5 bg-[#182536] border border-[#25364C] rounded text-xs text-[#8292A6] hover:text-[#EAF1F7]"
+            className="px-2.5 py-1.5 bg-[#F0F4F5] border border-[#D4DDE1] rounded text-sm text-[#526570] hover:text-[#182B35]"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
         </div>
 
         {/* Timeline Scrubber */}
-        <div className="flex-1 min-w-[200px] flex items-center gap-3">
-          <span className="text-[11px] font-mono text-[#35C8CF] w-16">{state.t.toFixed(1)}s</span>
+        <div className="flex-1 min-w-0 basis-[240px] flex items-center gap-3">
+          <span className="text-[11px] font-mono text-[#235E86] w-16">{state.t.toFixed(1)}s</span>
           <input
             type="range"
             min="0"
@@ -586,18 +594,18 @@ export const SimulationPage: React.FC = () => {
             value={state.t}
             onChange={(e) => seekTimeline(parseFloat(e.target.value))}
             disabled={timelineFrames.length === 0}
-            className="flex-1 accent-[#35C8CF]"
+            className="flex-1 accent-[#235E86]"
             title="Scrub stored simulation frames"
           />
-          <span className="text-[11px] font-mono text-[#8292A6] w-14 text-right">{state.params.duration}s</span>
+          <span className="text-[11px] font-mono text-[#526570] w-14 text-right">{state.params.duration}s</span>
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-[#8292A6]">
+        <div className="flex items-center gap-2 text-sm text-[#526570]">
           <span>Speed:</span>
           <select
             value={state.params.animationSpeed}
             onChange={(e) => updateParams({ animationSpeed: Number(e.target.value) })}
-            className="bg-[#182536] border border-[#25364C] rounded px-2 py-1 text-xs text-[#EAF1F7]"
+            className="bg-[#F0F4F5] border border-[#D4DDE1] rounded px-2 py-1 text-sm text-[#182B35]"
           >
             <option value={1}>1x</option>
             <option value={2}>2x</option>
@@ -618,26 +626,26 @@ export const SimulationPage: React.FC = () => {
                 setShowSaveModal(false);
               }
             }}
-            className="bg-[#111C2C] border border-[#25364C] rounded-lg p-5 max-w-sm w-full space-y-3"
+            className="bg-[#FFFFFF] border border-[#D4DDE1] rounded-lg p-5 max-w-sm w-full space-y-3"
           >
-            <h3 className="text-sm font-bold text-[#EAF1F7]">Save Geospatial Scenario</h3>
+            <h3 className="text-sm font-bold text-[#182B35]">Save Geospatial Scenario</h3>
             <input
               type="text"
               required
               placeholder="e.g., Manali Refinery Afternoon Sea Breeze"
               value={saveName}
               onChange={(e) => setSaveName(e.target.value)}
-              className="w-full bg-[#182536] border border-[#25364C] rounded px-3 py-2 text-xs text-[#EAF1F7]"
+              className="w-full bg-[#F0F4F5] border border-[#D4DDE1] rounded px-3 py-2 text-sm text-[#182B35]"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowSaveModal(false)}
-                className="px-3 py-1.5 text-xs text-[#8292A6]"
+                className="px-3 py-1.5 text-sm text-[#526570]"
               >
                 Cancel
               </button>
-              <button type="submit" className="px-4 py-1.5 text-xs bg-[#17B897] text-[#0B1220] font-semibold rounded">
+              <button type="submit" className="px-4 py-1.5 text-sm bg-[#276B58] text-[#FFFFFF] font-semibold rounded">
                 Save
               </button>
             </div>
@@ -647,3 +655,4 @@ export const SimulationPage: React.FC = () => {
     </div>
   );
 };
+
