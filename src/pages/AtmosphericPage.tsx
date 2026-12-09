@@ -54,7 +54,7 @@ export const AtmosphericPage: React.FC = () => {
             disabled={loading}
             className="px-3.5 py-2 bg-[#00ABE4] text-[#102F49] rounded text-sm font-semibold"
           >
-            {loading ? 'Fetching...' : 'Fetch Live Weather & AQ'}
+            {loading ? 'Fetching…' : 'Fetch Live Weather & AQ'}
           </button>
         </div>
       </div>

@@ -230,7 +230,7 @@ export const MonitoringPage: React.FC = () => {
                 <input type="file" accept=".csv" onChange={handleCsvUpload} className="hidden" />
               </label>
             </div>
-            {fetchMsg && <p className="text-[11px] text-[#516984]">{fetchMsg}</p>}
+            {fetchMsg && <p aria-live="polite" className="text-[11px] text-[#516984]">{fetchMsg}</p>}
             <div className="text-[11px] text-[#516984]">
               Loaded Existing Stations: <span className="font-mono text-[#17324D]">{existingStations.length}</span>
             </div>

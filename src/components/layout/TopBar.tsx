@@ -82,9 +82,10 @@ export const TopBar: React.FC<{ onToggleMobile?: () => void }> = ({ onToggleMobi
           <button
             onClick={resetSimulation}
             className="flex items-center gap-1 px-2 py-1 rounded text-xs font-medium text-[#516984] hover:text-[#17324D] hover:bg-[#FFFFFF]"
+            aria-label="Reset simulation"
             title="Reset Simulation"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
 

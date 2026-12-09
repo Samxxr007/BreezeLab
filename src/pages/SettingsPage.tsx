@@ -117,7 +117,7 @@ export const SettingsPage: React.FC = () => {
             className="px-4 py-2 bg-[#00ABE4] text-[#102F49] rounded text-sm font-semibold flex items-center gap-1.5"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
-            {isRunningTests ? 'Running...' : 'Run All Tests'}
+            {isRunningTests ? 'Running…' : 'Run All Tests'}
           </button>
         </div>
 

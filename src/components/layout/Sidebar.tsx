@@ -45,7 +45,7 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onCloseMobile?: () => voi
         mobileOpen ? 'fixed inset-y-0 left-0 z-50 flex' : 'hidden md:flex'
       } ${
         collapsed && !mobileOpen ? 'w-[72px]' : 'w-56'
-      } shrink-0 bg-[#FFFFFF] text-[#17324D] flex-col justify-between border-r border-[#C9DAEB] transition-all duration-200 select-none`}
+      } shrink-0 bg-[#FFFFFF] text-[#17324D] flex-col justify-between border-r border-[#C9DAEB] transition-[width] duration-200 select-none`}
     >
       <div className="flex flex-col min-h-0 overflow-y-auto">
         {/* Brand Header */}
@@ -56,9 +56,9 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onCloseMobile?: () => voi
             </div>
             {(!collapsed || mobileOpen) && (
               <div className="min-w-0">
-                <h1 className="font-bold text-sm tracking-tight truncate">
+                <span className="block font-bold text-sm tracking-tight truncate">
                   BreezeLab <span className="text-[#00658C] font-mono text-xs">2.0</span>
-                </h1>
+                </span>
                 <p className="text-[10px] text-[#516984] tracking-wider uppercase truncate">
                   Geospatial Lab
                 </p>
@@ -67,10 +67,12 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onCloseMobile?: () => voi
           </div>
           <button
             onClick={() => setCollapsed(!collapsed)}
-            className="hidden md:flex p-1 rounded hover:bg-[#F1F7FD] text-[#516984] hover:text-[#17324D]"
+            className="hidden md:flex p-1.5 rounded hover:bg-[#F1F7FD] text-[#516984] hover:text-[#17324D]"
+            aria-label={collapsed ? 'Expand navigation sidebar' : 'Collapse navigation sidebar'}
+            aria-expanded={!collapsed}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+            {collapsed ? <ChevronRight className="w-4 h-4" aria-hidden="true" /> : <ChevronLeft className="w-4 h-4" aria-hidden="true" />}
           </button>
         </div>
 

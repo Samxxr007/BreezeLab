@@ -102,7 +102,7 @@ export const SimulationPage: React.FC = () => {
 
   const handleDiscoverOsm = async () => {
     if (!bounds) return;
-    setOsmStatus('Querying OpenStreetMap features...');
+    setOsmStatus('Querying OpenStreetMap features…');
     const res = await fetchOsmFeatures(bounds);
     setOsmCandidates(res.emitters);
     if (!res.fromFallback) setReceptors(res.receptors);
@@ -151,18 +151,20 @@ export const SimulationPage: React.FC = () => {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search city, factory, highway..."
+                aria-label="Search geographic location"
+                placeholder="Search city, factory, highway…"
                 className="flex-1 min-w-0 bg-[#F1F7FD] border border-[#C9DAEB] rounded px-2.5 py-1.5 text-sm text-[#17324D]"
               />
               <button
                 type="submit"
                 disabled={searching}
+                aria-label="Search location"
                 className="px-2.5 py-1.5 bg-[#00ABE4] text-[#102F49] rounded text-sm font-semibold"
               >
-                <Search className="w-3.5 h-3.5" />
+                <Search className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </form>
-            {searchMessage && <p role="status" className="text-sm text-[#516984]">{searchMessage}</p>}
+            {searchMessage && <p role="status" aria-live="polite" className="text-sm text-[#516984]">{searchMessage}</p>}
             {searchResults.length > 0 && (
               <div className="bg-[#F1F7FD] border border-[#C9DAEB] rounded max-h-32 overflow-y-auto divide-y divide-[#C9DAEB]">
                 {searchResults.map((r, i) => (
@@ -201,7 +203,7 @@ export const SimulationPage: React.FC = () => {
             >
               Scan OSM Facilities & Receptors
             </button>
-            {osmStatus && <p className="text-[11px] text-[#516984]">{osmStatus}</p>}
+            {osmStatus && <p aria-live="polite" className="text-[11px] text-[#516984]">{osmStatus}</p>}
             {osmCandidates.length > 0 && (
               <div className="space-y-1 max-h-28 overflow-y-auto">
                 {osmCandidates.slice(0, 5).map((c) => (
@@ -408,6 +410,7 @@ export const SimulationPage: React.FC = () => {
                 value={opacity}
                 onChange={(e) => setOpacity(parseFloat(e.target.value))}
                 className="w-16 accent-[#00658C]"
+                aria-label="Heatmap opacity"
                 title="Heatmap Opacity"
               />
             </div>
@@ -564,22 +567,25 @@ export const SimulationPage: React.FC = () => {
           <button
             onClick={stopSimulation}
             className="px-2.5 py-1.5 bg-[#F1F7FD] border border-[#C9DAEB] rounded text-sm text-[#17324D]"
+            aria-label="Stop simulation"
             title="Stop"
           >
-            <Square className="w-3.5 h-3.5" />
+            <Square className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
           <button
             onClick={stepSimulationOnce}
             disabled={state.isRunning || state.isComplete}
             className="px-2.5 py-1.5 bg-[#F1F7FD] border border-[#C9DAEB] rounded text-sm text-[#17324D] disabled:opacity-40 flex items-center gap-1"
           >
-            <StepForward className="w-3.5 h-3.5" /> +{state.params.dt}s
+            <StepForward className="w-3.5 h-3.5" aria-hidden="true" /> +{state.params.dt}s
           </button>
           <button
             onClick={resetSimulation}
             className="px-2.5 py-1.5 bg-[#F1F7FD] border border-[#C9DAEB] rounded text-sm text-[#516984] hover:text-[#17324D]"
+            aria-label="Reset simulation"
+            title="Reset"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
 
@@ -595,14 +601,16 @@ export const SimulationPage: React.FC = () => {
             onChange={(e) => seekTimeline(parseFloat(e.target.value))}
             disabled={timelineFrames.length === 0}
             className="flex-1 accent-[#00658C]"
+            aria-label="Simulation timeline scrubber"
             title="Scrub stored simulation frames"
           />
           <span className="text-[11px] font-mono text-[#516984] w-14 text-right">{state.params.duration}s</span>
         </div>
 
         <div className="flex items-center gap-2 text-sm text-[#516984]">
-          <span>Speed:</span>
+          <label htmlFor="sim-speed-select">Speed:</label>
           <select
+            id="sim-speed-select"
             value={state.params.animationSpeed}
             onChange={(e) => updateParams({ animationSpeed: Number(e.target.value) })}
             className="bg-[#F1F7FD] border border-[#C9DAEB] rounded px-2 py-1 text-sm text-[#17324D]"

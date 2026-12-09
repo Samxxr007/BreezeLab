@@ -86,6 +86,7 @@ export const ScenariosPage: React.FC = () => {
           <select
             value={compareId}
             onChange={(e) => setCompareId(e.target.value)}
+            aria-label="Select saved scenario to compare"
             className="bg-[#F1F7FD] border border-[#C9DAEB] rounded px-2.5 py-1 text-[#17324D]"
           >
             {scenarios.map((s) => (
@@ -142,14 +143,29 @@ export const ScenariosPage: React.FC = () => {
               </div>
               <div className="flex items-center justify-between pt-2 border-t border-[#C9DAEB]">
                 <div className="flex gap-2">
-                  <button onClick={() => handleRename(scen.id, scen.name)} title="Rename" className="text-[#516984] hover:text-[#17324D]">
-                    <Edit2 className="w-3.5 h-3.5" />
+                  <button
+                    onClick={() => handleRename(scen.id, scen.name)}
+                    aria-label={`Rename ${scen.name}`}
+                    title="Rename"
+                    className="p-1 text-[#516984] hover:text-[#17324D]"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
-                  <button onClick={() => handleDuplicate(scen.id)} title="Duplicate" className="text-[#516984] hover:text-[#17324D]">
-                    <Copy className="w-3.5 h-3.5" />
+                  <button
+                    onClick={() => handleDuplicate(scen.id)}
+                    aria-label={`Duplicate ${scen.name}`}
+                    title="Duplicate"
+                    className="p-1 text-[#516984] hover:text-[#17324D]"
+                  >
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
-                  <button onClick={() => handleDelete(scen.id)} title="Delete" className="text-[#B42332]">
-                    <Trash2 className="w-3.5 h-3.5" />
+                  <button
+                    onClick={() => handleDelete(scen.id)}
+                    aria-label={`Delete ${scen.name}`}
+                    title="Delete"
+                    className="p-1 text-[#B42332]"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>
                 <button
